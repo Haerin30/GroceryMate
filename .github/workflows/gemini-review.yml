@@ -23,11 +23,13 @@ jobs:
 
       - name: Run Gemini PR Review
         uses: google-github-actions/run-gemini-cli@v0
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GEMINI_CLI_TRUST_WORKSPACE: "true"
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          gemini_model: "gemini-3-flash-preview"
           prompt: |
             You are reviewing Pull Request #${{ github.event.pull_request.number }} in the GroceryMate repository.
             1. Read `GEMINI.md` in the repository root and follow all project rules and Automated PR Review Focus checks.
