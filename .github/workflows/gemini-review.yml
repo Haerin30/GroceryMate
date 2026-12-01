@@ -1,0 +1,39 @@
+name: Gemini PR Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gemini-review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gemini PR Review
+        uses: google-github-actions/run-gemini-cli@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          prompt: |
+            You are reviewing Pull Request #${{ github.event.pull_request.number }} in the GroceryMate repository.
+            1. Read `GEMINI.md` in the repository root and follow all project rules and Automated PR Review Focus checks.
+            2. Inspect the PR diff using `git diff origin/${{ github.base_ref }}...HEAD` and read modified files for full context.
+            3. Check specifically for:
+               - Floating-point (`double`) arithmetic used for PHP centavo money values or broken thousandths quantity conversions.
+               - Drift database schema changes missing forward-only migrations, migration tests, or updated `.g.dart` generated files.
+               - Mutations to historical product snapshots or Completed/Archived grocery lists, list item quantities < 1, or using "Actual Spending" instead of "Estimated Spending".
+               - Unauthorized changes to application identifiers, `ChangeNotifier` state management, or explicitly deferred features.
+            4. Post a clear, constructive code review comment on the PR using `gh pr comment ${{ github.event.pull_request.number }} --body "..."`. Group findings by severity (Critical, Warning, Suggestion) with file paths and line numbers, or confirm if no issues were found.
