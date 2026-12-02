@@ -18,12 +18,16 @@ class ProductFormSheet extends StatefulWidget {
     required this.onSubmit,
     this.product,
     this.onOpenExisting,
+    this.initialBarcode,
   });
 
   final ProductController controller;
   final Product? product;
   final ProductFormSubmit onSubmit;
   final ValueChanged<Product>? onOpenExisting;
+
+  /// Pre-fills the barcode field for the "register unknown barcode" flow.
+  final String? initialBarcode;
 
   @override
   State<ProductFormSheet> createState() => _ProductFormSheetState();
@@ -51,7 +55,9 @@ class _ProductFormSheetState extends State<ProductFormSheet> {
     final Product? product = widget.product;
     _nameController = TextEditingController(text: product?.name ?? '');
     _brandController = TextEditingController(text: product?.brand ?? '');
-    _barcodeController = TextEditingController(text: product?.barcode ?? '');
+    _barcodeController = TextEditingController(
+      text: product?.barcode ?? widget.initialBarcode ?? '',
+    );
     _imagePathController = TextEditingController(
       text: product?.imagePath ?? '',
     );

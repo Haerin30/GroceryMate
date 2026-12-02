@@ -3,8 +3,9 @@ import 'grocery_category.dart';
 /// Lifecycle of a grocery list.
 ///
 /// Archived lists are kept for reference but stay out of the active flow.
-/// A completed list is NOT a purchase record; shopping history is a separate
-/// future feature.
+/// A completed list is also a Shopping History record; its items stay attached
+/// so purchased and unpurchased groups can be reviewed without a duplicate
+/// purchase abstraction.
 enum GroceryListStatus { active, completed, archived }
 
 extension GroceryListStatusX on GroceryListStatus {
@@ -62,8 +63,8 @@ extension GroceryListStatusSwipeX on GroceryListStatus {
 /// Domain object rendered by the grocery lists screen.
 ///
 /// Database rows are mapped to this shape so widgets never depend on Drift.
-/// [itemCount] and [estimatedTotal] stay at zero until grocery items are
-/// implemented in a later milestone.
+/// [itemCount] and [estimatedTotal] are derived from the list's items and are
+/// refreshed by the controller whenever the item set changes.
 class GroceryList {
   const GroceryList({
     required this.id,
@@ -73,6 +74,7 @@ class GroceryList {
     this.itemCount = 0,
     this.estimatedTotal = 0,
     this.budget,
+    this.completedAt,
     required this.updatedAt,
   });
 
@@ -86,5 +88,29 @@ class GroceryList {
 
   /// Optional spending limit. `null` means no budget was configured.
   final double? budget;
+
+  /// When the list was finished. Only completed lists carry this value.
+  final DateTime? completedAt;
   final DateTime updatedAt;
+
+  bool get isActive => status == GroceryListStatus.active;
+  bool get isCompleted => status == GroceryListStatus.completed;
+
+  GroceryList copyWith({
+    int? itemCount,
+    double? estimatedTotal,
+    DateTime? completedAt,
+  }) {
+    return GroceryList(
+      id: id,
+      title: title,
+      category: category,
+      status: status,
+      itemCount: itemCount ?? this.itemCount,
+      estimatedTotal: estimatedTotal ?? this.estimatedTotal,
+      budget: budget,
+      completedAt: completedAt ?? this.completedAt,
+      updatedAt: updatedAt,
+    );
+  }
 }

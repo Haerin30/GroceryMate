@@ -35,6 +35,7 @@ final List<GroceryList> sampleGroceryLists = <GroceryList>[
     category: GroceryCategory.party,
     status: GroceryListStatus.completed,
     budget: 3000,
+    completedAt: DateTime.utc(2026, 11, 10),
     updatedAt: DateTime.utc(2026, 11, 10),
   ),
   GroceryList(

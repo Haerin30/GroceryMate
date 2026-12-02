@@ -154,6 +154,7 @@ class _GroceryListFormSheetState extends State<GroceryListFormSheet> {
               DropdownButtonFormField<String>(
                 key: const Key('grocery-list-category-field'),
                 initialValue: _selectedCategoryId,
+                isExpanded: true,
                 decoration: decoration.copyWith(
                   labelText: 'Category',
                   prefixIcon: const Icon(Icons.category_outlined),

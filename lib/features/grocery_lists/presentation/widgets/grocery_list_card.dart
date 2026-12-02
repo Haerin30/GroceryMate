@@ -186,6 +186,7 @@ class _GroceryListCardState extends State<GroceryListCard>
                 children: <Widget>[
                   Positioned.fill(
                     child: _SwipeBackground(
+                      listId: widget.groceryList.id,
                       action: action,
                       progress: position.abs().clamp(0.0, 1.0),
                     ),
@@ -198,6 +199,9 @@ class _GroceryListCardState extends State<GroceryListCard>
               );
             },
             child: Card(
+              key: ValueKey<String>(
+                'grocery-list-card-${widget.groceryList.id}',
+              ),
               child: ListTile(
                 onTap: widget.onTap,
                 leading: CircleAvatar(
@@ -243,7 +247,7 @@ class _GroceryListCardState extends State<GroceryListCard>
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Estimated total: ${_formatMoney(widget.groceryList.estimatedTotal)}',
+                        'Estimated Spending: ${_formatMoney(widget.groceryList.estimatedTotal)}',
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -313,10 +317,21 @@ class _GroceryListCardState extends State<GroceryListCard>
 
 String _formatMoney(double amount) => '₱${amount.toStringAsFixed(2)}';
 
-/// Color/icon/label feedback shown beneath a card while it is being swiped.
+/// Narrow side action strip revealed while a card is being swiped.
+///
+/// Status swipes remain bidirectional, but the feedback is confined to the
+/// side that owns the action instead of painting the whole card. No destructive
+/// swipe exists on this screen, so no red strip can surround the card.
 class _SwipeBackground extends StatelessWidget {
-  const _SwipeBackground({required this.action, required this.progress});
+  const _SwipeBackground({
+    required this.listId,
+    required this.action,
+    required this.progress,
+  });
 
+  static const double stripWidth = 100;
+
+  final String listId;
   final GroceryListSwipeAction action;
   final double progress;
 
@@ -327,37 +342,43 @@ class _SwipeBackground extends StatelessWidget {
     final bool toEnd =
         action == GroceryListSwipeAction.complete ||
         action == GroceryListSwipeAction.reactivate;
+    final String side = toEnd ? 'left' : 'right';
 
     return Opacity(
       opacity: 0.45 + 0.55 * progress,
-      child: Container(
-        decoration: BoxDecoration(
-          color: visual.background,
-          borderRadius: BorderRadius.circular(16),
-        ),
+      child: Align(
         alignment: toEnd ? Alignment.centerLeft : Alignment.centerRight,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Semantics(
-          label: action.label,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              if (toEnd) ...<Widget>[
-                Icon(visual.icon, color: Colors.white, size: 28),
-                const SizedBox(width: 10),
-              ],
-              Text(
-                action.label,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
+        child: Container(
+          key: Key('grocery-list-swipe-action-$listId-$side'),
+          width: stripWidth,
+          decoration: BoxDecoration(
+            color: visual.background,
+            borderRadius: BorderRadius.horizontal(
+              left: toEnd ? const Radius.circular(16) : Radius.zero,
+              right: toEnd ? Radius.zero : const Radius.circular(16),
+            ),
+          ),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Semantics(
+              label: action.label,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(visual.icon, color: Colors.white, size: 24),
+                  const SizedBox(height: 4),
+                  Text(
+                    action.label,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
-              if (!toEnd) ...<Widget>[
-                const SizedBox(width: 10),
-                Icon(visual.icon, color: Colors.white, size: 28),
-              ],
-            ],
+            ),
           ),
         ),
       ),

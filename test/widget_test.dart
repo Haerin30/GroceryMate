@@ -69,4 +69,22 @@ void main() {
     expect(find.byKey(const Key('product-search-field')), findsOneWidget);
     expect(find.byTooltip('Add Product'), findsOneWidget);
   });
+
+  testWidgets('opens Shopping History from the navigation drawer', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const GroceryScanApp());
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(NavigationDrawerDestination, 'Shopping History'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Shopping History'), findsOneWidget);
+    expect(find.text('Weekend BBQ'), findsOneWidget);
+    expect(find.text('Weekly groceries'), findsNothing);
+    expect(find.text("Last month's essentials"), findsNothing);
+  });
 }

@@ -2,14 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../features/grocery_lists/data/grocery_list_repository.dart';
+import '../../features/grocery_lists/presentation/grocery_list_detail_screen.dart';
 import '../../features/grocery_lists/presentation/grocery_lists_screen.dart';
+import '../../features/grocery_lists/presentation/shopping_history_screen.dart';
 import '../../features/products/data/product_repository.dart';
 import '../../features/products/presentation/products_screen.dart';
+import '../../features/scanner/presentation/barcode_scanner_screen.dart';
 import '../../shared/widgets/coming_soon_view.dart';
 
 /// Central place for route names.
 abstract final class AppRoutes {
   static const String groceryLists = '/';
+  static const String groceryListDetail = '/grocery-list-detail';
+  static const String barcodeScanner = '/barcode-scanner';
   static const String productCatalog = '/product-catalog';
   static const String productPrices = '/product-prices';
   static const String budget = '/budget';
@@ -27,7 +32,38 @@ abstract final class AppRoutes {
     if (name == groceryLists) {
       return MaterialPageRoute<dynamic>(
         settings: settings,
-        builder: (_) => GroceryListsScreen(repository: repository),
+        builder: (_) => GroceryListsScreen(
+          repository: repository,
+          productRepository: productRepository,
+        ),
+      );
+    }
+    if (name == groceryListDetail) {
+      return MaterialPageRoute<dynamic>(
+        settings: settings,
+        builder: (_) => GroceryListDetailScreen(
+          listId: settings.arguments is String
+              ? settings.arguments! as String
+              : '',
+          repository: repository,
+          productRepository: productRepository,
+        ),
+      );
+    }
+    if (name == shoppingHistory) {
+      return MaterialPageRoute<dynamic>(
+        settings: settings,
+        builder: (_) => ShoppingHistoryScreen(
+          repository: repository,
+          productRepository: productRepository,
+        ),
+      );
+    }
+    if (name == barcodeScanner) {
+      return MaterialPageRoute<dynamic>(
+        settings: settings,
+        builder: (_) =>
+            BarcodeScannerScreen(productRepository: productRepository),
       );
     }
     if (name == productCatalog) {
@@ -48,7 +84,6 @@ abstract final class AppRoutes {
     productPrices: 'Product Prices',
     budget: 'Budget',
     statistics: 'Statistics',
-    shoppingHistory: 'Shopping History',
     settings: 'Settings',
   };
 }
