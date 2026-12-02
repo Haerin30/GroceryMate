@@ -1,0 +1,715 @@
+import 'package:flutter/material.dart';
+
+import '../../../app/router/app_destination.dart';
+import '../../../app/widgets/app_navigation_drawer.dart';
+import '../../../shared/widgets/empty_state_view.dart';
+import '../../products/data/product_repository.dart';
+import '../../products/domain/product.dart';
+import '../../products/domain/product_input.dart';
+import '../../products/state/product_controller.dart';
+import '../../scanner/domain/barcode_scan_result.dart';
+import '../../scanner/presentation/barcode_scanner_screen.dart';
+import '../data/grocery_list_repository.dart';
+import '../domain/grocery_list.dart';
+import '../domain/grocery_list_item.dart';
+import '../domain/grocery_list_item_input.dart';
+import '../state/grocery_list_controller.dart';
+import 'widgets/grocery_item_form_sheet.dart';
+import 'widgets/grocery_list_item_row.dart';
+import 'widgets/product_picker_sheet.dart';
+
+enum _AddChoice { catalog, scan, custom }
+
+/// Item checklist for one grocery list.
+///
+/// List-level status, filters, and swipe actions stay on [GroceryListsScreen];
+/// this screen owns item editing, quantity changes, and item deletion.
+class GroceryListDetailScreen extends StatefulWidget {
+  const GroceryListDetailScreen({
+    super.key,
+    required this.listId,
+    this.controller,
+    this.repository,
+    this.productController,
+    this.productRepository,
+    this.enableScannerCamera = true,
+  });
+
+  final String listId;
+  final GroceryListController? controller;
+  final GroceryListRepository? repository;
+  final ProductController? productController;
+  final ProductRepository? productRepository;
+
+  /// Camera is enabled in the app; tests can disable it while still exercising
+  /// the scanner result and duplicate-item flow.
+  final bool enableScannerCamera;
+
+  @override
+  State<GroceryListDetailScreen> createState() =>
+      _GroceryListDetailScreenState();
+}
+
+class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
+  late final GroceryListController _controller =
+      widget.controller ??
+      GroceryListController(
+        repository: widget.repository,
+        productRepository: widget.productRepository,
+      );
+  late final ProductController _productController =
+      widget.productController ??
+      ProductController(repository: widget.productRepository);
+  late final Listenable _screenListenable = Listenable.merge(<Listenable>[
+    _controller,
+    _productController,
+  ]);
+
+  bool _isEditMode = false;
+
+  GroceryList? get _list {
+    for (final GroceryList list in _controller.lists) {
+      if (list.id == widget.listId) return list;
+    }
+    return null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _syncArchivedProducts();
+    _productController.addListener(_syncArchivedProducts);
+  }
+
+  /// Keeps the controller's archived ids current even when a ProductController
+  /// is injected by a test or a screen without a ProductRepository stream.
+  void _syncArchivedProducts() {
+    if (!mounted) return;
+    _controller.setArchivedProductIds(
+      _productController.archivedProducts.map((Product product) => product.id),
+    );
+  }
+
+  @override
+  void dispose() {
+    _productController.removeListener(_syncArchivedProducts);
+    if (widget.controller == null) _controller.dispose();
+    if (widget.productController == null) _productController.dispose();
+    super.dispose();
+  }
+
+  void _showMessage(String message, {VoidCallback? onUndo}) {
+    if (!mounted) return;
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+      context,
+    );
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: onUndo == null
+              ? null
+              : SnackBarAction(label: 'Undo', onPressed: onUndo),
+        ),
+      );
+  }
+
+  static String _formatQuantity(double value) {
+    final String text = value.toStringAsFixed(3);
+    return text
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceFirst(RegExp(r'\.$'), '');
+  }
+
+  static String _money(double value) => '₱${value.toStringAsFixed(2)}';
+
+  Future<void> _showAddChooser() async {
+    final _AddChoice? choice = await showModalBottomSheet<_AddChoice>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            ListTile(
+              key: const Key('add-from-catalog'),
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: const Text('Choose from Product Catalog'),
+              subtitle: const Text('Search active products'),
+              onTap: () => Navigator.of(context).pop(_AddChoice.catalog),
+            ),
+            ListTile(
+              key: const Key('add-by-scan'),
+              leading: const Icon(Icons.barcode_reader),
+              title: const Text('Scan Barcode'),
+              subtitle: const Text('Offline camera scan or manual entry'),
+              onTap: () => Navigator.of(context).pop(_AddChoice.scan),
+            ),
+            ListTile(
+              key: const Key('add-custom-item'),
+              leading: const Icon(Icons.edit_note),
+              title: const Text('Add Quick Custom Item'),
+              subtitle: const Text('No catalog product required'),
+              onTap: () => Navigator.of(context).pop(_AddChoice.custom),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null) return;
+    switch (choice) {
+      case _AddChoice.catalog:
+        await _openProductPicker();
+      case _AddChoice.scan:
+        await _openScanner();
+      case _AddChoice.custom:
+        await _openItemForm();
+    }
+  }
+
+  Future<void> _openProductPicker() async {
+    final Product? product = await showModalBottomSheet<Product>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (BuildContext context) =>
+          ProductPickerSheet(controller: _productController),
+    );
+    if (product == null || product.isArchived) return;
+    await _openItemForm(product: product);
+  }
+
+  Future<void> _openScanner() async {
+    final BarcodeScanResult? result = await Navigator.of(context)
+        .push<BarcodeScanResult>(
+          MaterialPageRoute<BarcodeScanResult>(
+            builder: (_) => BarcodeScannerScreen(
+              productController: _productController,
+              enableCamera: widget.enableScannerCamera,
+            ),
+          ),
+        );
+    final Product? product = result?.product;
+    if (product == null) return;
+    if (product.isArchived) {
+      _showMessage('Restore this product before adding it.');
+      return;
+    }
+
+    try {
+      final GroceryListItem? existing = await _controller
+          .incrementProductItemQuantity(widget.listId, product.id);
+      if (existing != null) {
+        _showMessage(
+          'Quantity updated: ${existing.name} ×${_formatQuantity(existing.quantity)}.',
+        );
+        return;
+      }
+    } catch (error) {
+      _showMessage('Could not update item quantity: $error');
+      return;
+    }
+
+    await _openItemForm(product: product);
+  }
+
+  Future<void> _openItemForm({GroceryListItem? item, Product? product}) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (BuildContext context) => GroceryItemFormSheet(
+        listId: widget.listId,
+        item: item,
+        product: product,
+        productController: _productController,
+        onSubmit: (GroceryListItemInput input, ProductInput? catalogProduct) =>
+            _submitItem(input, catalogProduct, editing: item),
+      ),
+    );
+    if (!mounted) return;
+    if (_isEditMode) {
+      setState(() => _isEditMode = false);
+    }
+  }
+
+  Future<void> _submitItem(
+    GroceryListItemInput input,
+    ProductInput? catalogProduct, {
+    GroceryListItem? editing,
+  }) async {
+    GroceryListItemInput finalInput = input;
+    if (catalogProduct != null) {
+      final Product created = await _productController.createProduct(
+        catalogProduct,
+      );
+      finalInput = GroceryListItemInput.fromProduct(
+        created,
+        groceryListId: input.groceryListId,
+        quantity: input.quantity,
+        unit: input.unit,
+        estimatedUnitPrice: input.estimatedUnitPrice,
+        notes: input.notes,
+      );
+    }
+
+    if (editing != null) {
+      final GroceryListItem? updated = await _controller.updateItem(
+        editing.id,
+        finalInput,
+      );
+      if (updated == null) throw StateError('Item no longer exists');
+    } else {
+      await _controller.addItem(finalInput);
+    }
+  }
+
+  void _toggleEditMode() {
+    setState(() => _isEditMode = !_isEditMode);
+  }
+
+  Future<void> _openSelectedItem(GroceryListItem item) =>
+      _openItemForm(item: item);
+
+  Future<void> _changeQuantity(GroceryListItem item, double delta) async {
+    try {
+      final GroceryListItem? updated = await _controller.adjustItemQuantity(
+        item.id,
+        by: delta,
+      );
+      if (updated == null && mounted) {
+        _showMessage('Item no longer available.');
+      }
+    } catch (error) {
+      if (mounted) _showMessage('Could not update quantity: $error');
+    }
+  }
+
+  Future<void> _toggleChecked(GroceryListItem item, bool checked) async {
+    await _controller.setItemChecked(item.id, checked: checked);
+  }
+
+  Future<bool> _deleteItem(GroceryListItem item) async {
+    final bool removed = await _controller.deleteItem(item.id);
+    if (!mounted) return removed;
+    if (!removed) {
+      _showMessage('Item could not be removed.');
+      return false;
+    }
+    _showMessage('Item removed.', onUndo: () => _restoreItem(item));
+    return true;
+  }
+
+  Future<void> _restoreItem(GroceryListItem item) async {
+    try {
+      final GroceryListItem? restored = await _controller.restoreItem(item);
+      if (!mounted) return;
+      _showMessage(
+        restored == null ? 'Item could not be restored.' : 'Item restored.',
+      );
+    } catch (error) {
+      if (mounted) _showMessage('Could not restore item: $error');
+    }
+  }
+
+  void _handleDestinationSelected(AppDestination destination) {
+    Navigator.of(context).pop();
+    if (destination == AppDestination.groceryLists) {
+      Navigator.of(context).maybePop();
+      return;
+    }
+    Navigator.of(context).pushNamed(destination.route);
+  }
+
+  static String _dateTime(BuildContext context, DateTime value) {
+    final MaterialLocalizations localizations = MaterialLocalizations.of(
+      context,
+    );
+    return '${localizations.formatCompactDate(value)} · '
+        '${TimeOfDay.fromDateTime(value).format(context)}';
+  }
+
+  Future<void> _finishList(GroceryList list) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: const Text('Finish grocery list?'),
+        content: const Text(
+          'Your checks stay exactly as they are. Unchecked items are kept and '
+          'can be reviewed as unpurchased items in Shopping History.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Finish List'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      final GroceryList? finished = await _controller.completeList(list.id);
+      if (!mounted) return;
+      _showMessage(
+        finished == null ? 'Could not finish this list.' : 'List finished.',
+      );
+    } catch (error) {
+      if (mounted) _showMessage('Could not finish this list: $error');
+    }
+  }
+
+  Future<void> _duplicateList(GroceryList list) async {
+    try {
+      final GroceryList? copy = await _controller.duplicateList(list.id);
+      if (!mounted) return;
+      if (copy == null) {
+        _showMessage('Could not create a new list.');
+        return;
+      }
+      _showMessage('New list created: ${copy.title}');
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => GroceryListDetailScreen(
+            listId: copy.id,
+            controller: widget.controller,
+            repository: widget.repository,
+            productController: widget.productController,
+            productRepository: widget.productRepository,
+            enableScannerCamera: widget.enableScannerCamera,
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) _showMessage('Could not create a new list: $error');
+    }
+  }
+
+  Widget _listActions(ThemeData theme, GroceryList list) {
+    final bool isCompleted = list.status == GroceryListStatus.completed;
+    final bool isActive = list.status == GroceryListStatus.active;
+    final String subtitle = isCompleted
+        ? 'Completed ${_dateTime(context, list.completedAt ?? list.updatedAt)}'
+        : isActive
+        ? 'Check items as you shop. Uncheck them if you change your mind.'
+        : 'Archived list. Duplicate it to reuse its items.';
+
+    return Card(
+      key: const Key('grocery-list-progress-section'),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(
+                  isActive
+                      ? Icons.shopping_cart_outlined
+                      : Icons.check_circle_outline,
+                  color: isActive ? null : theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    isActive ? 'Ready to shop' : 'Shopping complete',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                key: Key(
+                  isActive
+                      ? 'finish-grocery-list-button'
+                      : 'duplicate-list-button-detail',
+                ),
+                onPressed: isActive
+                    ? (_controller.isCompleting
+                          ? null
+                          : () => _finishList(list))
+                    : (_controller.isDuplicating
+                          ? null
+                          : () => _duplicateList(list)),
+                icon: Icon(isActive ? Icons.checklist : Icons.copy_all),
+                label: Text(
+                  isActive
+                      ? 'Finish Grocery List'
+                      : 'Create New List from This List',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _itemRow(
+    GroceryListItem item,
+    Set<String> archivedProductIds, {
+    required bool readOnly,
+  }) {
+    return GroceryListItemRow(
+      item: item,
+      isArchived: item.isArchivedProduct(archivedProductIds),
+      isEditMode: !readOnly && _isEditMode,
+      readOnly: readOnly,
+      onQuantityChanged: (double delta) => _changeQuantity(item, delta),
+      onToggleChecked: (bool checked) => _toggleChecked(item, checked),
+      onEdit: () => _openSelectedItem(item),
+      onDelete: _deleteItem,
+    );
+  }
+
+  List<Widget> _itemSlivers(
+    List<GroceryListItem> items,
+    Set<String> archivedProductIds, {
+    required bool readOnly,
+    required bool grouped,
+  }) {
+    if (!grouped) {
+      if (items.isEmpty) {
+        return <Widget>[
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: EmptyStateView(
+              icon: Icons.shopping_basket_outlined,
+              title: 'No items yet',
+              message:
+                  'Add a catalog product, scan a barcode, '
+                  'or enter a quick custom item.',
+            ),
+          ),
+        ];
+      }
+      return <Widget>[
+        SliverList.builder(
+          itemCount: items.length,
+          itemBuilder: (BuildContext context, int index) =>
+              _itemRow(items[index], archivedProductIds, readOnly: readOnly),
+        ),
+      ];
+    }
+
+    final List<GroceryListItem> purchased = items
+        .where((GroceryListItem item) => item.isChecked)
+        .toList();
+    final List<GroceryListItem> unpurchased = items
+        .where((GroceryListItem item) => !item.isChecked)
+        .toList();
+
+    return <Widget>[
+      _historyGroupHeader(
+        'Purchased',
+        purchased.length,
+        'history-purchased-section',
+      ),
+      if (purchased.isEmpty)
+        _historyGroupEmpty('No purchased items.')
+      else
+        SliverList.builder(
+          itemCount: purchased.length,
+          itemBuilder: (BuildContext context, int index) =>
+              _itemRow(purchased[index], archivedProductIds, readOnly: true),
+        ),
+      _historyGroupHeader(
+        'Unpurchased',
+        unpurchased.length,
+        'history-unpurchased-section',
+      ),
+      if (unpurchased.isEmpty)
+        _historyGroupEmpty('No unpurchased items.')
+      else
+        SliverList.builder(
+          itemCount: unpurchased.length,
+          itemBuilder: (BuildContext context, int index) =>
+              _itemRow(unpurchased[index], archivedProductIds, readOnly: true),
+        ),
+    ];
+  }
+
+  Widget _historyGroupHeader(String title, int count, String key) =>
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+          child: Row(
+            children: <Widget>[
+              Text(
+                '$title ($count)',
+                key: Key(key),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _historyGroupEmpty(String message) => SliverToBoxAdapter(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      child: Text(message, style: const TextStyle(fontStyle: FontStyle.italic)),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+
+    return ListenableBuilder(
+      listenable: _screenListenable,
+      builder: (BuildContext context, Widget? child) {
+        final GroceryList? list = _list;
+        final bool readOnly =
+            list == null || list.status != GroceryListStatus.active;
+        final List<GroceryListItem> items = _controller.itemsForList(
+          widget.listId,
+        );
+        final Set<String> archivedProductIds = _controller.archivedProductIds;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(
+              _isEditMode
+                  ? 'Select item to edit'
+                  : list?.title ?? 'Grocery List',
+            ),
+            actions: <Widget>[
+              if (!_isEditMode && !readOnly) ...<Widget>[
+                IconButton(
+                  key: const Key('grocery-scan-button'),
+                  icon: const Icon(Icons.barcode_reader),
+                  tooltip: 'Scan barcode',
+                  onPressed: _openScanner,
+                ),
+                IconButton(
+                  key: const Key('grocery-add-item-button'),
+                  icon: const Icon(Icons.add),
+                  tooltip: 'Add item',
+                  onPressed: _showAddChooser,
+                ),
+              ],
+              if (!readOnly)
+                IconButton(
+                  key: const Key('grocery-edit-items-button'),
+                  icon: Icon(_isEditMode ? Icons.close : Icons.edit_outlined),
+                  tooltip: _isEditMode ? 'Done editing' : 'Edit items',
+                  onPressed: _toggleEditMode,
+                ),
+            ],
+          ),
+          drawer: AppNavigationDrawer(
+            selectedDestination: AppDestination.groceryLists,
+            onDestinationSelected: _handleDestinationSelected,
+          ),
+          body: list == null
+              ? const EmptyStateView(
+                  icon: Icons.error_outline,
+                  title: 'List not found',
+                  message: 'This grocery list is no longer available.',
+                )
+              : CustomScrollView(
+                  slivers: <Widget>[
+                    SliverToBoxAdapter(
+                      child: Card(
+                        margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      '${list.itemCount} ${list.itemCount == 1 ? 'item' : 'items'}',
+                                      style: theme.textTheme.titleMedium,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '${list.status.label}'
+                                      '${list.category == null ? '' : ' · ${list.category!.name}'}',
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: <Widget>[
+                                  Text(
+                                    'Estimated Spending',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                  Text(
+                                    _money(list.estimatedTotal),
+                                    style: theme.textTheme.titleLarge?.copyWith(
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    SliverToBoxAdapter(child: _listActions(theme, list)),
+                    if (_isEditMode && !readOnly)
+                      SliverToBoxAdapter(
+                        child: Container(
+                          margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.secondaryContainer,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              const Icon(Icons.edit_note, size: 18),
+                              const SizedBox(width: 8),
+                              const Expanded(
+                                child: Text('Select an item to edit'),
+                              ),
+                              TextButton(
+                                key: const Key('grocery-edit-done-button'),
+                                onPressed: _toggleEditMode,
+                                child: const Text('Done'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ..._itemSlivers(
+                      items,
+                      archivedProductIds,
+                      readOnly: readOnly,
+                      grouped: list.status == GroceryListStatus.completed,
+                    ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}

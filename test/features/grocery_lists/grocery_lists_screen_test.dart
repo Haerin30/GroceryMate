@@ -751,6 +751,127 @@ void main() {
       expect(controller.lists.single.status, GroceryListStatus.completed);
     });
 
+    testWidgets('reversing an unfinished swipe restores the card position', (
+      WidgetTester tester,
+    ) async {
+      controller = GroceryListController(
+        initialLists: <GroceryList>[
+          GroceryList(
+            id: 'swipe',
+            title: 'Swipe target',
+            status: GroceryListStatus.active,
+            updatedAt: DateTime(2026, 11, 20),
+          ),
+        ],
+        now: () => DateTime(2026, 11, 20, 9),
+      );
+      await pumpApp(tester, size: const Size(400, 900));
+
+      final Finder card = find.byKey(const Key('grocery-list-card-swipe'));
+      final double initialDx = tester.getCenter(card).dx;
+      final TestGesture gesture = await tester.startGesture(
+        tester.getCenter(cardWithId('swipe')),
+      );
+      for (int step = 0; step < 4; step++) {
+        await gesture.moveBy(const Offset(12, 0));
+        await tester.pump();
+      }
+      expect(tester.getCenter(card).dx, greaterThan(initialDx + 20));
+
+      for (int step = 0; step < 4; step++) {
+        await gesture.moveBy(const Offset(-12, 0));
+        await tester.pump();
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.getCenter(card).dx, closeTo(initialDx, 1));
+      expect(controller.lists.single.status, GroceryListStatus.active);
+      expect(find.text('Marked as completed.'), findsNothing);
+      expect(find.text('Status updated.'), findsNothing);
+    });
+
+    testWidgets('keeps action strips narrow and the card styling intact', (
+      WidgetTester tester,
+    ) async {
+      controller = GroceryListController(
+        initialLists: <GroceryList>[
+          GroceryList(
+            id: 'swipe',
+            title: 'Swipe target',
+            status: GroceryListStatus.active,
+            updatedAt: DateTime(2026, 11, 20),
+          ),
+        ],
+        now: () => DateTime(2026, 11, 20, 9),
+      );
+      await pumpApp(tester, size: const Size(400, 900));
+
+      final Finder card = find.byKey(const Key('grocery-list-card-swipe'));
+      final Finder leftStrip = find.byKey(
+        const Key('grocery-list-swipe-action-swipe-left'),
+      );
+      expect(leftStrip, findsOneWidget);
+      expect(tester.getSize(leftStrip).width, lessThanOrEqualTo(100));
+      expect(
+        tester.getRect(leftStrip).right,
+        lessThan(tester.getRect(card).center.dx),
+      );
+
+      final ColorScheme colors = Theme.of(tester.element(card)).colorScheme;
+      final Card cardWidget = tester.widget<Card>(card);
+      expect(cardWidget.color == colors.error, isFalse);
+      final ShapeBorder? shape = cardWidget.shape;
+      if (shape is RoundedRectangleBorder) {
+        expect(shape.side.color == colors.error, isFalse);
+      }
+
+      bool isRed(Container container) {
+        final Decoration? decoration = container.decoration;
+        return container.color == colors.error ||
+            (decoration is BoxDecoration && decoration.color == colors.error);
+      }
+
+      expect(
+        tester
+            .widgetList<Container>(
+              find.descendant(
+                of: cardWithId('swipe'),
+                matching: find.byType(Container),
+              ),
+            )
+            .where(isRed),
+        isEmpty,
+      );
+
+      // Swiping left swaps to the right-side status strip without altering the
+      // card surface or introducing a destructive red action.
+      final TestGesture gesture = await tester.startGesture(
+        tester.getCenter(cardWithId('swipe')),
+      );
+      for (int step = 0; step < 4; step++) {
+        await gesture.moveBy(const Offset(-12, 0));
+        await tester.pump();
+      }
+      final Finder rightStrip = find.byKey(
+        const Key('grocery-list-swipe-action-swipe-right'),
+      );
+      expect(rightStrip, findsOneWidget);
+      expect(tester.getSize(rightStrip).width, lessThanOrEqualTo(100));
+      expect(
+        tester.getRect(rightStrip).left,
+        greaterThan(tester.getRect(card).center.dx),
+      );
+
+      for (int step = 0; step < 4; step++) {
+        await gesture.moveBy(const Offset(12, 0));
+        await tester.pump();
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(controller.lists.single.status, GroceryListStatus.active);
+    });
+
     testWidgets('keeps the card and reports failure when persistence throws', (
       WidgetTester tester,
     ) async {

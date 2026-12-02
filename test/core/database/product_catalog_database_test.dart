@@ -187,6 +187,11 @@ void main() {
         await first.customStatement('DROP TABLE IF EXISTS product_barcodes;');
         await first.customStatement('DROP TABLE IF EXISTS products;');
         await first.customStatement('DROP TABLE IF EXISTS product_categories;');
+        // A real v1 database predates shopping sessions.
+        await first.customStatement(
+          'DROP TABLE IF EXISTS shopping_session_items;',
+        );
+        await first.customStatement('DROP TABLE IF EXISTS shopping_sessions;');
         await first.customStatement('PRAGMA user_version = 1;');
         await first.close();
 

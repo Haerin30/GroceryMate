@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/router/app_destination.dart';
+import '../../../app/router/app_routes.dart';
 import '../../../app/widgets/app_navigation_drawer.dart';
 import '../../../shared/widgets/empty_state_view.dart';
+import '../../products/data/product_repository.dart';
 import '../data/grocery_list_repository.dart';
 import '../domain/grocery_category.dart';
 import '../domain/grocery_list.dart';
@@ -14,13 +16,21 @@ import 'widgets/grocery_list_form_sheet.dart';
 /// First screen of the app. It renders repository-backed lists and owns the
 /// create/edit/delete/status flows.
 class GroceryListsScreen extends StatefulWidget {
-  const GroceryListsScreen({super.key, this.controller, this.repository});
+  const GroceryListsScreen({
+    super.key,
+    this.controller,
+    this.repository,
+    this.productRepository,
+  });
 
   /// Optional so tests can inject a controller with deterministic data/time.
   final GroceryListController? controller;
 
   /// Production persistence boundary; ignored when [controller] is supplied.
   final GroceryListRepository? repository;
+
+  /// Used to keep archived-product totals fresh across screens.
+  final ProductRepository? productRepository;
 
   @override
   State<GroceryListsScreen> createState() => _GroceryListsScreenState();
@@ -30,7 +40,11 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
   static const Duration _sectionAnimationDuration = Duration(milliseconds: 220);
 
   late final GroceryListController _controller =
-      widget.controller ?? GroceryListController(repository: widget.repository);
+      widget.controller ??
+      GroceryListController(
+        repository: widget.repository,
+        productRepository: widget.productRepository,
+      );
 
   GroceryListFilter _filter = GroceryListFilter.all;
   String _categoryId = allCategoriesFilter;
@@ -319,7 +333,8 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
               IconButton(
                 icon: const Icon(Icons.barcode_reader),
                 tooltip: 'Barcode Scanner',
-                onPressed: () => _showComingSoon(context, 'Barcode scanning'),
+                onPressed: () =>
+                    _showMessage('Open a grocery list to scan an item.'),
               ),
               IconButton(
                 icon: const Icon(Icons.calculate),
@@ -439,8 +454,10 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
                       return GroceryListCard(
                         key: ValueKey<String>('grocery-list-${list.id}'),
                         groceryList: list,
-                        onTap: () =>
-                            _showComingSoon(context, 'Opening grocery lists'),
+                        onTap: () => Navigator.of(context).pushNamed(
+                          AppRoutes.groceryListDetail,
+                          arguments: list.id,
+                        ),
                         onEdit: () => _openForm(list: list),
                         onDelete: () => _confirmDelete(list),
                         onStatusChanged: (GroceryListStatus status) =>
