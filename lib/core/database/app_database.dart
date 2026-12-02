@@ -12,6 +12,7 @@ import 'product_tables.dart';
 import 'shopping_session_status.dart';
 import 'shopping_session_status_converter.dart';
 import 'shopping_session_tables.dart';
+import 'store_tables.dart';
 
 part 'app_database.g.dart';
 
@@ -25,6 +26,8 @@ part 'app_database.g.dart';
     ProductBarcodes,
     ShoppingSessions,
     ShoppingSessionItems,
+    Stores,
+    StoreBranches,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -49,7 +52,7 @@ class AppDatabase extends _$AppDatabase {
   static final DateTime _seedCreatedAt = DateTime.utc(2026, 10, 1);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -104,6 +107,13 @@ class AppDatabase extends _$AppDatabase {
       // copied or deleted; existing lists simply start with a null timestamp.
       if (from < 5) {
         await _addGroceryListCompletionColumn(migrator);
+      }
+
+      // Schema 6 adds store and store-branch tables without altering any
+      // existing tables or user data. Deleting a store cascades only to its
+      // child branches.
+      if (from < 6) {
+        await _createStoreTables(migrator);
       }
     },
     beforeOpen: (OpeningDetails details) async {
@@ -186,6 +196,46 @@ class AppDatabase extends _$AppDatabase {
     ).get()).toList();
     if (indexes.isEmpty) {
       await migrator.createIndex(groceryListsCompletedAt);
+    }
+  }
+
+  /// Creates the v6 store and branch tables and indexes only when missing so
+  /// upgrades remain forward-only, non-destructive, and idempotent.
+  Future<void> _createStoreTables(Migrator migrator) async {
+    final Set<String> existingTables = (await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' "
+      "AND name IN ('stores', 'store_branches')",
+    ).get()).map((QueryRow row) => row.read<String>('name')).toSet();
+
+    if (!existingTables.contains('stores')) {
+      await migrator.createTable(stores);
+    }
+    if (!existingTables.contains('store_branches')) {
+      await migrator.createTable(storeBranches);
+    }
+
+    final Set<String> existingIndexes = (await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'index' "
+      "AND name IN ("
+      "'stores_name', 'stores_updated_at', "
+      "'store_branches_store_id', 'store_branches_branch_name', "
+      "'store_branches_updated_at')",
+    ).get()).map((QueryRow row) => row.read<String>('name')).toSet();
+
+    if (!existingIndexes.contains('stores_name')) {
+      await migrator.createIndex(storesName);
+    }
+    if (!existingIndexes.contains('stores_updated_at')) {
+      await migrator.createIndex(storesUpdatedAt);
+    }
+    if (!existingIndexes.contains('store_branches_store_id')) {
+      await migrator.createIndex(storeBranchesStoreId);
+    }
+    if (!existingIndexes.contains('store_branches_branch_name')) {
+      await migrator.createIndex(storeBranchesBranchName);
+    }
+    if (!existingIndexes.contains('store_branches_updated_at')) {
+      await migrator.createIndex(storeBranchesUpdatedAt);
     }
   }
 
