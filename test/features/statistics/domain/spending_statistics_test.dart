@@ -1,0 +1,280 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:grocery_scan/features/grocery_lists/domain/grocery_category.dart';
+import 'package:grocery_scan/features/grocery_lists/domain/grocery_list.dart';
+import 'package:grocery_scan/features/grocery_lists/domain/grocery_list_item.dart';
+import 'package:grocery_scan/features/statistics/domain/spending_statistics.dart';
+
+void main() {
+  final DateTime baseTime = DateTime.utc(2026, 11, 20, 10);
+
+  GroceryList buildList({
+    required String id,
+    required GroceryListStatus status,
+    GroceryCategory? category,
+    String title = 'List',
+  }) {
+    return GroceryList(
+      id: id,
+      title: title,
+      category: category,
+      status: status,
+      completedAt: status == GroceryListStatus.completed ? baseTime : null,
+      updatedAt: baseTime,
+    );
+  }
+
+  GroceryListItem buildItem({
+    required String id,
+    required String listId,
+    required double quantity,
+    double? estimatedUnitPrice,
+    String? productId,
+    bool isChecked = true,
+  }) {
+    return GroceryListItem(
+      id: id,
+      groceryListId: listId,
+      name: 'Item $id',
+      quantity: quantity,
+      estimatedUnitPrice: estimatedUnitPrice,
+      isChecked: isChecked,
+      sortOrder: 1,
+      productId: productId,
+      createdAt: baseTime,
+      updatedAt: baseTime,
+    );
+  }
+
+  group('SpendingStatistics.compute', () {
+    test('returns empty when no lists are completed', () {
+      final SpendingStatistics stats = SpendingStatistics.compute(
+        lists: <GroceryList>[
+          buildList(
+            id: 'active-1',
+            status: GroceryListStatus.active,
+            category: GroceryCategory.weekly,
+          ),
+          buildList(
+            id: 'archived-1',
+            status: GroceryListStatus.archived,
+            category: GroceryCategory.monthly,
+          ),
+        ],
+        items: <GroceryListItem>[
+          buildItem(
+            id: 'i1',
+            listId: 'active-1',
+            quantity: 2,
+            estimatedUnitPrice: 120.50,
+          ),
+          buildItem(
+            id: 'i2',
+            listId: 'archived-1',
+            quantity: 1,
+            estimatedUnitPrice: 500,
+          ),
+        ],
+      );
+
+      expect(stats.isEmpty, isTrue);
+      expect(stats.completedTripsCount, 0);
+      expect(stats.totalEstimatedSpendingCentavos, 0);
+      expect(stats.averageEstimatedSpendingCentavos, 0);
+      expect(stats.categoryBreakdown, isEmpty);
+    });
+
+    test('sums only Completed lists using exact integer centavos and excludes Active and Archived lists', () {
+      final SpendingStatistics stats = SpendingStatistics.compute(
+        lists: <GroceryList>[
+          buildList(
+            id: 'completed-1',
+            status: GroceryListStatus.completed,
+            category: GroceryCategory.weekly,
+          ),
+          buildList(
+            id: 'completed-2',
+            status: GroceryListStatus.completed,
+            category: GroceryCategory.weekly,
+          ),
+          buildList(
+            id: 'completed-3',
+            status: GroceryListStatus.completed,
+            category: GroceryCategory.party,
+          ),
+          buildList(
+            id: 'active-ignored',
+            status: GroceryListStatus.active,
+            category: GroceryCategory.weekly,
+          ),
+          buildList(
+            id: 'archived-ignored',
+            status: GroceryListStatus.archived,
+            category: GroceryCategory.party,
+          ),
+        ],
+        items: <GroceryListItem>[
+          // 0.10 + 0.20 classic float precision trap -> exact 30 centavos.
+          buildItem(
+            id: 'c1-a',
+            listId: 'completed-1',
+            quantity: 1,
+            estimatedUnitPrice: 0.10,
+          ),
+          buildItem(
+            id: 'c1-b',
+            listId: 'completed-1',
+            quantity: 1,
+            estimatedUnitPrice: 0.20,
+          ),
+          // 1.5 * 33.33 = 49.995 -> rounds once to 5000 centavos.
+          buildItem(
+            id: 'c2-a',
+            listId: 'completed-2',
+            quantity: 1.5,
+            estimatedUnitPrice: 33.33,
+          ),
+          // Null price contributes 0 centavos.
+          buildItem(
+            id: 'c2-b',
+            listId: 'completed-2',
+            quantity: 3,
+            estimatedUnitPrice: null,
+          ),
+          // Party trip: 2 * 150.00 = 30000 centavos.
+          buildItem(
+            id: 'c3-a',
+            listId: 'completed-3',
+            quantity: 2,
+            estimatedUnitPrice: 150.00,
+            isChecked: false,
+          ),
+          // Active & archived items must be completely ignored.
+          buildItem(
+            id: 'active-item',
+            listId: 'active-ignored',
+            quantity: 10,
+            estimatedUnitPrice: 999.99,
+          ),
+          buildItem(
+            id: 'archived-item',
+            listId: 'archived-ignored',
+            quantity: 10,
+            estimatedUnitPrice: 888.88,
+          ),
+        ],
+      );
+
+      // Total = 30 + 5000 + 30000 = 35030 centavos across 3 completed trips.
+      // Average = (35030 + 1) ~/ 3 = 11677 centavos (₱116.77).
+      expect(stats.isEmpty, isFalse);
+      expect(stats.completedTripsCount, 3);
+      expect(stats.totalEstimatedSpendingCentavos, 35030);
+      expect(stats.averageEstimatedSpendingCentavos, 11677);
+
+      // Breakdown sorted descending by Estimated Spending: Party (30000), Weekly (5030).
+      expect(stats.categoryBreakdown, hasLength(2));
+      expect(stats.categoryBreakdown[0].categoryId, GroceryCategory.party.id);
+      expect(stats.categoryBreakdown[0].categoryName, 'Party');
+      expect(stats.categoryBreakdown[0].completedTripsCount, 1);
+      expect(stats.categoryBreakdown[0].estimatedSpendingCentavos, 30000);
+      expect(stats.categoryBreakdown[0].sharePercent(35030), 86);
+
+      expect(stats.categoryBreakdown[1].categoryId, GroceryCategory.weekly.id);
+      expect(stats.categoryBreakdown[1].categoryName, 'Weekly');
+      expect(stats.categoryBreakdown[1].completedTripsCount, 2);
+      expect(stats.categoryBreakdown[1].estimatedSpendingCentavos, 5030);
+      expect(stats.categoryBreakdown[1].sharePercent(35030), 14);
+    });
+
+    test('groups completed lists without a category under Uncategorized', () {
+      final SpendingStatistics stats = SpendingStatistics.compute(
+        lists: <GroceryList>[
+          buildList(
+            id: 'no-cat',
+            status: GroceryListStatus.completed,
+            category: null,
+          ),
+        ],
+        items: <GroceryListItem>[
+          buildItem(
+            id: 'i1',
+            listId: 'no-cat',
+            quantity: 2,
+            estimatedUnitPrice: 45.25,
+          ),
+        ],
+      );
+
+      expect(stats.completedTripsCount, 1);
+      expect(stats.totalEstimatedSpendingCentavos, 9050);
+      expect(stats.averageEstimatedSpendingCentavos, 9050);
+      expect(stats.categoryBreakdown, hasLength(1));
+      expect(stats.categoryBreakdown.single.categoryId, GroceryCategory.noneId);
+      expect(
+        stats.categoryBreakdown.single.categoryName,
+        SpendingStatistics.uncategorizedLabel,
+      );
+      expect(stats.categoryBreakdown.single.estimatedSpendingCentavos, 9050);
+    });
+
+    test('excludes archived catalog products from Estimated Spending', () {
+      final SpendingStatistics stats = SpendingStatistics.compute(
+        lists: <GroceryList>[
+          buildList(
+            id: 'completed-1',
+            status: GroceryListStatus.completed,
+            category: GroceryCategory.family,
+          ),
+        ],
+        items: <GroceryListItem>[
+          buildItem(
+            id: 'active-prod',
+            listId: 'completed-1',
+            quantity: 2,
+            estimatedUnitPrice: 50,
+            productId: 'prod-active',
+          ),
+          buildItem(
+            id: 'archived-prod',
+            listId: 'completed-1',
+            quantity: 3,
+            estimatedUnitPrice: 100,
+            productId: 'prod-archived',
+          ),
+        ],
+        archivedProductIds: const <String>{'prod-archived'},
+      );
+
+      expect(stats.totalEstimatedSpendingCentavos, 10000);
+      expect(stats.averageEstimatedSpendingCentavos, 10000);
+      expect(stats.categoryBreakdown.single.estimatedSpendingCentavos, 10000);
+    });
+
+    test('rounds average centavos half-up using integer math', () {
+      // 200 centavos across 3 trips -> 66.666... -> 67 centavos.
+      final SpendingStatistics stats = SpendingStatistics.compute(
+        lists: <GroceryList>[
+          buildList(id: 'c1', status: GroceryListStatus.completed),
+          buildList(id: 'c2', status: GroceryListStatus.completed),
+          buildList(id: 'c3', status: GroceryListStatus.completed),
+        ],
+        items: <GroceryListItem>[
+          buildItem(id: 'i1', listId: 'c1', quantity: 1, estimatedUnitPrice: 2),
+        ],
+      );
+
+      expect(stats.totalEstimatedSpendingCentavos, 200);
+      expect(stats.averageEstimatedSpendingCentavos, 67);
+    });
+  });
+
+  group('SpendingStatistics.formatCentavos', () {
+    test('formats PHP integer centavos accurately', () {
+      expect(SpendingStatistics.formatCentavos(0), '₱0.00');
+      expect(SpendingStatistics.formatCentavos(5), '₱0.05');
+      expect(SpendingStatistics.formatCentavos(99), '₱0.99');
+      expect(SpendingStatistics.formatCentavos(100), '₱1.00');
+      expect(SpendingStatistics.formatCentavos(125050), '₱1250.50');
+    });
+  });
+}

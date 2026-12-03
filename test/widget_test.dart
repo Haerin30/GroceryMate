@@ -40,7 +40,6 @@ void main() {
     for (final String label in <String>[
       'Grocery Lists',
       'Product Catalog',
-      'Product Prices',
       'Budget',
       'Statistics',
       'Shopping History',
@@ -51,6 +50,10 @@ void main() {
         findsOneWidget,
       );
     }
+    expect(
+      find.widgetWithText(NavigationDrawerDestination, 'Product Prices'),
+      findsNothing,
+    );
   });
 
   testWidgets('opens the Product Catalog from the navigation drawer', (
@@ -86,5 +89,26 @@ void main() {
     expect(find.text('Weekend BBQ'), findsOneWidget);
     expect(find.text('Weekly groceries'), findsNothing);
     expect(find.text("Last month's essentials"), findsNothing);
+  });
+
+  testWidgets('opens Statistics from the navigation drawer', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const GroceryScanApp());
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(NavigationDrawerDestination, 'Statistics'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Statistics'), findsOneWidget);
+    expect(find.text('Total Estimated Spending'), findsOneWidget);
+    expect(find.text('Statistics is coming soon'), findsNothing);
+    expect(
+      find.byKey(const Key('statistics-completed-trips-count')),
+      findsOneWidget,
+    );
   });
 }
