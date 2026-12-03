@@ -8,6 +8,7 @@ import '../../features/grocery_lists/presentation/shopping_history_screen.dart';
 import '../../features/products/data/product_repository.dart';
 import '../../features/products/presentation/products_screen.dart';
 import '../../features/scanner/presentation/barcode_scanner_screen.dart';
+import '../../features/statistics/presentation/statistics_screen.dart';
 import '../../shared/widgets/coming_soon_view.dart';
 
 /// Central place for route names.
@@ -16,7 +17,6 @@ abstract final class AppRoutes {
   static const String groceryListDetail = '/grocery-list-detail';
   static const String barcodeScanner = '/barcode-scanner';
   static const String productCatalog = '/product-catalog';
-  static const String productPrices = '/product-prices';
   static const String budget = '/budget';
   static const String statistics = '/statistics';
   static const String shoppingHistory = '/shopping-history';
@@ -59,6 +59,15 @@ abstract final class AppRoutes {
         ),
       );
     }
+    if (name == statistics) {
+      return MaterialPageRoute<dynamic>(
+        settings: settings,
+        builder: (_) => StatisticsScreen(
+          repository: repository,
+          productRepository: productRepository,
+        ),
+      );
+    }
     if (name == barcodeScanner) {
       return MaterialPageRoute<dynamic>(
         settings: settings,
@@ -81,9 +90,7 @@ abstract final class AppRoutes {
   }
 
   static const Map<String, String> _featureTitles = <String, String>{
-    productPrices: 'Product Prices',
     budget: 'Budget',
-    statistics: 'Statistics',
     settings: 'Settings',
   };
 }
