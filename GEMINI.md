@@ -142,13 +142,14 @@ $FlutterPkgConfig = "C:\flutter\packages\flutter_tools\.dart_tool\package_config
 - **Duplicating a Completed list:** Creates a new independent `Active` list with fresh UUIDs, copies all items, resets all checkboxes to unchecked, preserves quantities, units, estimated prices, notes, category, budget, product references, and snapshots, and guards against double-tap duplicate creation.
 - **Terminology:** Always use **Estimated Spending** (never *Actual Spending*).
 
-### Explicitly Deferred Features (Do Not Implement Without Approval)
-- Store/Branch management, actual purchase price/quantity recording, price comparison, receipt OCR, cloud sync, user authentication, shared lists, AI recommendations, separate shopping session mode, and advanced analytics.
+### Explicitly Excluded & Deferred Features (Do Not Implement Without Approval)
+- **Excluded from active scope:** Store/Branch Management and Product Prices (keep GroceryMate simple and focused strictly on Grocery Lists, Product Catalog, Shopping History, and Statistics).
+- **Deferred features:** Actual purchase price/quantity recording, price comparison, receipt OCR, cloud sync, user authentication, shared lists, AI recommendations, separate shopping session mode, and advanced analytics.
 
 ### Prohibited Changes
 - Do not change application identifiers.
 - Do not replace `ChangeNotifier` with Riverpod or another state library.
-- Do not introduce a backend/API or touch deferred features during unrelated tasks.
+- Do not introduce a backend/API or implement excluded/deferred features (such as Store/Branch Management or Product Prices) without explicit approval.
 - Do not perform broad refactors for narrowly scoped bug fixes.
 
 ---
@@ -197,4 +198,4 @@ When reviewing Pull Requests against this repository, prioritize flagging:
 1. **Money & Quantity Bugs:** Any `double`/floating-point math used for PHP centavos or improper thousandths conversions.
 2. **Database & Snapshot Regressions:** Schema edits missing forward-only migrations/tests, uncommitted `.g.dart` mismatches, or mutations that break historical product snapshots.
 3. **Domain Rule Violations:** Edits allowing mutation of Completed/Archived lists, letting list item quantity drop below `1`, allowing archived products into new lists, or using "Actual Spending" instead of "Estimated Spending".
-4. **Scope Creep:** Accidental edits to app identifiers, `ChangeNotifier` architecture, or explicitly deferred features.
+4. **Scope Creep:** Accidental edits to app identifiers, `ChangeNotifier` architecture, or explicitly excluded/deferred features (such as Store/Branch Management or Product Prices).

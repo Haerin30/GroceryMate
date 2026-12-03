@@ -107,7 +107,7 @@ void main() {
       final int version =
           (await database.customSelect('PRAGMA user_version;').get()).first
               .read<int>('user_version');
-      expect(version, 6);
+      expect(version, 5);
 
       final List<String> objects =
           (await database
@@ -281,7 +281,7 @@ void main() {
         final int version =
             (await reopened.customSelect('PRAGMA user_version;').get()).first
                 .read<int>('user_version');
-        expect(version, 6);
+        expect(version, 5);
         expect(
           (await reopened
                   .customSelect(
