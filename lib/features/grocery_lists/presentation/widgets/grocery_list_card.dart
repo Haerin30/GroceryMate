@@ -2,18 +2,32 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/php_currency_formatter.dart';
 import '../../domain/grocery_list.dart';
+import '../../domain/grocery_list_input.dart';
 
-enum _CardAction { edit, active, completed, archived, delete }
+enum _CardAction { edit, duplicate, active, completed, archived, delete }
 
-/// One grocery list in the overview. Editing, status changes, and deletion are
-/// delegated to the parent so the card stays reusable.
+/// Semantic inner accent stripe colors for grocery list statuses.
+abstract final class GroceryListStatusAccent {
+  static const Color active = Color(0xFF2E7D32); // Green
+  static const Color completed = Color(0xFF1565C0); // Blue
+  static const Color archived = Color(0xFFC62828); // Red
+
+  static Color forStatus(GroceryListStatus status) => switch (status) {
+    GroceryListStatus.active => active,
+    GroceryListStatus.completed => completed,
+    GroceryListStatus.archived => archived,
+  };
+}
+
+/// One grocery list in the overview. Starts collapsed showing only the list
+/// name, its primary financial figure, 3-dot actions, and a bottom-left
+/// dropdown toggle that reveals secondary details smoothly.
 ///
-/// Horizontal swipes reveal the status action for the current status. The
-/// transition table lives in [GroceryListStatusSwipeX], so the menu and swipe
-/// flows cannot drift apart. The card owns only the gesture feedback: the
-/// parent owns the repository-backed status update and reports whether it was
-/// saved.
+/// Horizontal swipes reveal the status action for the current status. When at
+/// rest (`position == 0`), no outer background layer is rendered so the card's
+/// rounded edges stay completely crisp with zero color bleed.
 class GroceryListCard extends StatefulWidget {
   const GroceryListCard({
     super.key,
@@ -22,12 +36,16 @@ class GroceryListCard extends StatefulWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onStatusChanged,
+    this.onDuplicate,
+    this.isDuplicating = false,
   });
 
   final GroceryList groceryList;
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback? onDuplicate;
+  final bool isDuplicating;
 
   /// Returns `true` only after the new status has been persisted.
   final Future<bool> Function(GroceryListStatus status) onStatusChanged;
@@ -57,6 +75,7 @@ class _GroceryListCardState extends State<GroceryListCard>
   );
 
   bool _isCommitting = false;
+  bool _isExpanded = false;
 
   @override
   void didUpdateWidget(covariant GroceryListCard oldWidget) {
@@ -65,7 +84,7 @@ class _GroceryListCardState extends State<GroceryListCard>
         oldWidget.groceryList.status != widget.groceryList.status) {
       _isCommitting = false;
       // When the active status filter keeps the card, it returns to its
-      // resting position with its new badge instead of staying off-screen.
+      // resting position with its new accent instead of staying off-screen.
       unawaited(_animateTo(0));
     }
   }
@@ -134,6 +153,8 @@ class _GroceryListCardState extends State<GroceryListCard>
     switch (action) {
       case _CardAction.edit:
         widget.onEdit();
+      case _CardAction.duplicate:
+        widget.onDuplicate?.call();
       case _CardAction.active:
         unawaited(widget.onStatusChanged(GroceryListStatus.active));
       case _CardAction.completed:
@@ -155,157 +176,299 @@ class _GroceryListCardState extends State<GroceryListCard>
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme colors = theme.colorScheme;
-    final String categoryLabel =
-        widget.groceryList.category?.name ?? 'No category';
-    final GroceryListSwipeAction rightAction = widget.groceryList.status
-        .swipeAction(toEnd: true);
-    final GroceryListSwipeAction leftAction = widget.groceryList.status
-        .swipeAction(toEnd: false);
+    final GroceryList list = widget.groceryList;
+    final String categoryLabel = list.category?.name ?? 'No category';
+    final GroceryListSwipeAction rightAction = list.status.swipeAction(
+      toEnd: true,
+    );
+    final GroceryListSwipeAction leftAction = list.status.swipeAction(
+      toEnd: false,
+    );
+
+    final int? budgetCentavos = GroceryListInput.budgetToCentavos(list.budget);
+    final int estimatedCentavos = list.estimatedTotalCentavos;
+    final bool isActive = list.status == GroceryListStatus.active;
+    final Color statusAccentColor = GroceryListStatusAccent.forStatus(
+      list.status,
+    );
+
+    final String primaryFinancialText = isActive
+        ? (budgetCentavos == null
+              ? 'No budget set'
+              : 'Budget: ${PhpCurrencyFormatter.formatCentavos(budgetCentavos)}')
+        : 'Estimated Spending: '
+              '${PhpCurrencyFormatter.formatCentavos(estimatedCentavos)}';
+
+    final Color primaryFinancialColor = isActive
+        ? (budgetCentavos == null ? colors.onSurfaceVariant : colors.primary)
+        : colors.onSurface;
+
+    final String secondaryFinancialText = isActive
+        ? 'Estimated Spending: '
+              '${PhpCurrencyFormatter.formatCentavos(estimatedCentavos)}'
+        : (budgetCentavos == null
+              ? 'No budget set'
+              : 'Budget: ${PhpCurrencyFormatter.formatCentavos(budgetCentavos)}');
+
+    final DateTime dateValue =
+        list.status == GroceryListStatus.completed && list.completedAt != null
+        ? list.completedAt!
+        : list.updatedAt;
+    final String datePrefix = list.status == GroceryListStatus.completed
+        ? 'Completed'
+        : 'Updated';
+    final String formattedDate = MaterialLocalizations.of(context)
+        .formatCompactDate(dateValue);
 
     return Semantics(
       label:
-          '${widget.groceryList.title}, ${widget.groceryList.status.label}. '
+          '${list.title}, ${list.status.label}. '
           'Swipe right to ${rightAction.label}, left to ${leftAction.label}.',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onHorizontalDragUpdate: _handleDragUpdate,
         onHorizontalDragEnd: _handleDragEnd,
         onHorizontalDragCancel: () => unawaited(_animateTo(0)),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: AnimatedBuilder(
-            animation: _slide,
-            builder: (BuildContext context, Widget? child) {
-              final double position = _slide.value;
-              final bool toEnd = position >= 0;
-              final GroceryListSwipeAction action = toEnd
-                  ? rightAction
-                  : leftAction;
+        child: AnimatedBuilder(
+          animation: _slide,
+          builder: (BuildContext context, Widget? child) {
+            final double position = _slide.value;
+            final bool isSwiping = position != 0;
+            final bool toEnd = position >= 0;
+            final GroceryListSwipeAction action = toEnd
+                ? rightAction
+                : leftAction;
 
-              return Stack(
-                children: <Widget>[
+            return Stack(
+              children: <Widget>[
+                if (isSwiping)
                   Positioned.fill(
-                    child: _SwipeBackground(
-                      listId: widget.groceryList.id,
-                      action: action,
-                      progress: position.abs().clamp(0.0, 1.0),
-                    ),
-                  ),
-                  Transform.translate(
-                    offset: Offset(position * _maxSlide, 0),
-                    child: child,
-                  ),
-                ],
-              );
-            },
-            child: Card(
-              key: ValueKey<String>(
-                'grocery-list-card-${widget.groceryList.id}',
-              ),
-              child: ListTile(
-                onTap: widget.onTap,
-                leading: CircleAvatar(
-                  backgroundColor: colors.primaryContainer,
-                  foregroundColor: colors.onPrimaryContainer,
-                  child: const Icon(Icons.shopping_basket_outlined),
-                ),
-                title: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        widget.groceryList.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: _SwipeBackground(
+                          listId: list.id,
+                          action: action,
+                          progress: position.abs().clamp(0.0, 1.0),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    _StatusBadge(status: widget.groceryList.status),
-                  ],
-                ),
-                subtitle: Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        '$categoryLabel  •  ${widget.groceryList.itemCount} items',
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.groceryList.budget == null
-                            ? 'Budget: Not set'
-                            : 'Budget: ${_formatMoney(widget.groceryList.budget!)}',
-                        style: TextStyle(
-                          color: widget.groceryList.budget == null
-                              ? colors.onSurfaceVariant
-                              : colors.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Estimated Spending: ${_formatMoney(widget.groceryList.estimatedTotal)}',
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Updated ${MaterialLocalizations.of(context).formatCompactDate(widget.groceryList.updatedAt)}',
-                      ),
-                    ],
                   ),
+                Transform.translate(
+                  offset: Offset(position * _maxSlide, 0),
+                  child: child,
                 ),
-                trailing: PopupMenuButton<_CardAction>(
-                  tooltip: 'List options',
-                  onSelected: _handleAction,
-                  itemBuilder: (BuildContext context) =>
-                      <PopupMenuEntry<_CardAction>>[
-                        const PopupMenuItem<_CardAction>(
-                          value: _CardAction.edit,
-                          child: Row(
-                            children: <Widget>[
-                              Icon(Icons.edit_outlined),
-                              SizedBox(width: 12),
-                              Text('Edit'),
-                            ],
+              ],
+            );
+          },
+          child: Card(
+            key: ValueKey<String>('grocery-list-card-${list.id}'),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: widget.onTap,
+              child: Stack(
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 4, 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    list.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    primaryFinancialText,
+                                    key: Key(
+                                      'grocery-list-primary-figure-${list.id}',
+                                    ),
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: primaryFinancialColor,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            PopupMenuButton<_CardAction>(
+                              tooltip: 'List options',
+                              onSelected: _handleAction,
+                              itemBuilder: (BuildContext context) =>
+                                  <PopupMenuEntry<_CardAction>>[
+                                    const PopupMenuItem<_CardAction>(
+                                      value: _CardAction.edit,
+                                      child: Row(
+                                        children: <Widget>[
+                                          Icon(Icons.edit_outlined),
+                                          SizedBox(width: 12),
+                                          Text('Edit'),
+                                        ],
+                                      ),
+                                    ),
+                                    PopupMenuItem<_CardAction>(
+                                      value: _CardAction.duplicate,
+                                      enabled:
+                                          widget.onDuplicate != null &&
+                                          !widget.isDuplicating,
+                                      child: const Row(
+                                        children: <Widget>[
+                                          Icon(Icons.copy_all),
+                                          SizedBox(width: 12),
+                                          Text('Duplicate'),
+                                        ],
+                                      ),
+                                    ),
+                                    const PopupMenuDivider(),
+                                    PopupMenuItem<_CardAction>(
+                                      value: _CardAction.active,
+                                      enabled:
+                                          list.status !=
+                                          GroceryListStatus.active,
+                                      child: const Text('Mark as active'),
+                                    ),
+                                    PopupMenuItem<_CardAction>(
+                                      value: _CardAction.completed,
+                                      enabled:
+                                          list.status !=
+                                          GroceryListStatus.completed,
+                                      child: const Text('Mark as completed'),
+                                    ),
+                                    PopupMenuItem<_CardAction>(
+                                      value: _CardAction.archived,
+                                      enabled:
+                                          list.status !=
+                                          GroceryListStatus.archived,
+                                      child: const Text('Mark as archived'),
+                                    ),
+                                    const PopupMenuDivider(),
+                                    const PopupMenuItem<_CardAction>(
+                                      value: _CardAction.delete,
+                                      child: Row(
+                                        children: <Widget>[
+                                          Icon(Icons.delete_outline),
+                                          SizedBox(width: 12),
+                                          Text('Delete'),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                            ),
+                          ],
+                        ),
+                        ClipRect(
+                          child: AnimatedSize(
+                            duration: const Duration(milliseconds: 200),
+                            curve: Curves.easeInOut,
+                            alignment: Alignment.topLeft,
+                            child: _isExpanded
+                                ? Padding(
+                                    key: Key('grocery-list-details-${list.id}'),
+                                    padding: const EdgeInsets.only(
+                                      top: 10,
+                                      right: 10,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: <Widget>[
+                                        const Divider(height: 1),
+                                        const SizedBox(height: 8),
+                                        Wrap(
+                                          spacing: 8,
+                                          runSpacing: 6,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          children: <Widget>[
+                                            _StatusBadge(status: list.status),
+                                            Text(
+                                              '$categoryLabel · '
+                                              '${list.itemCount} '
+                                              '${list.itemCount == 1 ? 'item' : 'items'}',
+                                              style: theme.textTheme.bodySmall
+                                                  ?.copyWith(
+                                                    color:
+                                                        colors.onSurfaceVariant,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          secondaryFinancialText,
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: colors.onSurfaceVariant,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '$datePrefix $formattedDate',
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: colors.onSurfaceVariant,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
                           ),
                         ),
-                        const PopupMenuDivider(),
-                        PopupMenuItem<_CardAction>(
-                          value: _CardAction.active,
-                          enabled:
-                              widget.groceryList.status !=
-                              GroceryListStatus.active,
-                          child: const Text('Mark as active'),
-                        ),
-                        PopupMenuItem<_CardAction>(
-                          value: _CardAction.completed,
-                          enabled:
-                              widget.groceryList.status !=
-                              GroceryListStatus.completed,
-                          child: const Text('Mark as completed'),
-                        ),
-                        PopupMenuItem<_CardAction>(
-                          value: _CardAction.archived,
-                          enabled:
-                              widget.groceryList.status !=
-                              GroceryListStatus.archived,
-                          child: const Text('Mark as archived'),
-                        ),
-                        const PopupMenuDivider(),
-                        const PopupMenuItem<_CardAction>(
-                          value: _CardAction.delete,
-                          child: Row(
-                            children: <Widget>[
-                              Icon(Icons.delete_outline),
-                              SizedBox(width: 12),
-                              Text('Delete'),
-                            ],
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: IconButton(
+                            key: Key('grocery-list-expand-${list.id}'),
+                            tooltip: _isExpanded
+                                ? 'Hide details'
+                                : 'Show details',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 36,
+                              minHeight: 36,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () =>
+                                setState(() => _isExpanded = !_isExpanded),
+                            icon: AnimatedRotation(
+                              duration: const Duration(milliseconds: 200),
+                              turns: _isExpanded ? 0.5 : 0,
+                              child: Icon(
+                                Icons.expand_more,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
                           ),
                         ),
                       ],
-                ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: 6,
+                    child: Container(
+                      key: Key('grocery-list-status-bar-${list.id}'),
+                      color: statusAccentColor,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -315,13 +478,7 @@ class _GroceryListCardState extends State<GroceryListCard>
   }
 }
 
-String _formatMoney(double amount) => '₱${amount.toStringAsFixed(2)}';
-
-/// Narrow side action strip revealed while a card is being swiped.
-///
-/// Status swipes remain bidirectional, but the feedback is confined to the
-/// side that owns the action instead of painting the whole card. No destructive
-/// swipe exists on this screen, so no red strip can surround the card.
+/// Narrow side action strip revealed ONLY while a card is actively being swiped.
 class _SwipeBackground extends StatelessWidget {
   const _SwipeBackground({
     required this.listId,
@@ -438,8 +595,8 @@ class _StatusBadge extends StatelessWidget {
         colors.onSecondaryContainer,
       ),
       GroceryListStatus.archived => (
-        colors.surfaceContainerHighest,
-        colors.onSurfaceVariant,
+        colors.errorContainer,
+        colors.onErrorContainer,
       ),
     };
 

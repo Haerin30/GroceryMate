@@ -73,6 +73,7 @@ class GroceryList {
     this.status = GroceryListStatus.active,
     this.itemCount = 0,
     this.estimatedTotal = 0,
+    this._estimatedTotalCentavos,
     this.budget,
     this.completedAt,
     required this.updatedAt,
@@ -85,6 +86,11 @@ class GroceryList {
   final GroceryListStatus status;
   final int itemCount;
   final double estimatedTotal;
+  final int? _estimatedTotalCentavos;
+
+  /// Estimated Spending total in integer PHP centavos.
+  int get estimatedTotalCentavos =>
+      _estimatedTotalCentavos ?? (estimatedTotal * 100).round();
 
   /// Optional spending limit. `null` means no budget was configured.
   final double? budget;
@@ -99,6 +105,7 @@ class GroceryList {
   GroceryList copyWith({
     int? itemCount,
     double? estimatedTotal,
+    int? estimatedTotalCentavos,
     DateTime? completedAt,
   }) {
     return GroceryList(
@@ -108,6 +115,9 @@ class GroceryList {
       status: status,
       itemCount: itemCount ?? this.itemCount,
       estimatedTotal: estimatedTotal ?? this.estimatedTotal,
+      estimatedTotalCentavos:
+          estimatedTotalCentavos ??
+          (estimatedTotal == null ? _estimatedTotalCentavos : null),
       budget: budget,
       completedAt: completedAt ?? this.completedAt,
       updatedAt: updatedAt,

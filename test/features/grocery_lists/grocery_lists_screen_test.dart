@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grocery_scan/app/router/app_routes.dart';
 import 'package:grocery_scan/features/grocery_lists/domain/grocery_category.dart';
 import 'package:grocery_scan/features/grocery_lists/domain/grocery_list.dart';
+import 'package:grocery_scan/features/grocery_lists/domain/grocery_list_item.dart';
 import 'package:grocery_scan/features/grocery_lists/presentation/grocery_lists_screen.dart';
 import 'package:grocery_scan/features/grocery_lists/presentation/widgets/grocery_list_card.dart';
 import 'package:grocery_scan/features/grocery_lists/state/grocery_list_controller.dart';
@@ -169,7 +171,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(controller.lists.single.budget, isNull);
-      expect(find.text('Budget: Not set'), findsOneWidget);
+      expect(find.text('No budget set'), findsOneWidget);
     });
   });
 
@@ -260,6 +262,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(controller.lists.single.status, GroceryListStatus.completed);
+      expect(
+        tester
+            .widget<Container>(
+              find.byKey(const Key('grocery-list-status-bar-seed')),
+            )
+            .color,
+        GroceryListStatusAccent.completed,
+      );
+      await tester.tap(find.byKey(const Key('grocery-list-expand-seed')));
+      await tester.pumpAndSettle();
       expect(
         find.descendant(
           of: find.byType(GroceryListCard),
@@ -677,11 +689,12 @@ void main() {
         expect(controller.lists.single.id, 'swipe');
         expect(controller.lists.single.status, transition.expected);
         expect(
-          find.descendant(
-            of: cardWithId('swipe'),
-            matching: find.text(transition.expected.label),
-          ),
-          findsOneWidget,
+          tester
+              .widget<Container>(
+                find.byKey(const Key('grocery-list-status-bar-swipe')),
+              )
+              .color,
+          GroceryListStatusAccent.forStatus(transition.expected),
         );
         expect(
           find.text('Marked as ${transition.expected.label.toLowerCase()}.'),
@@ -813,12 +826,8 @@ void main() {
       final Finder leftStrip = find.byKey(
         const Key('grocery-list-swipe-action-swipe-left'),
       );
-      expect(leftStrip, findsOneWidget);
-      expect(tester.getSize(leftStrip).width, lessThanOrEqualTo(100));
-      expect(
-        tester.getRect(leftStrip).right,
-        lessThan(tester.getRect(card).center.dx),
-      );
+      // At rest, zero swipe background layer exists behind the card.
+      expect(leftStrip, findsNothing);
 
       final ColorScheme colors = Theme.of(tester.element(card)).colorScheme;
       final Card cardWidget = tester.widget<Card>(card);
@@ -827,6 +836,27 @@ void main() {
       if (shape is RoundedRectangleBorder) {
         expect(shape.side.color == colors.error, isFalse);
       }
+
+      // Swiping right reveals the narrow left-side status strip.
+      final TestGesture rightGesture = await tester.startGesture(
+        tester.getCenter(cardWithId('swipe')),
+      );
+      for (int step = 0; step < 4; step++) {
+        await rightGesture.moveBy(const Offset(12, 0));
+        await tester.pump();
+      }
+      expect(leftStrip, findsOneWidget);
+      expect(tester.getSize(leftStrip).width, lessThanOrEqualTo(100));
+      expect(
+        tester.getRect(leftStrip).right,
+        lessThan(tester.getRect(card).center.dx),
+      );
+      for (int step = 0; step < 4; step++) {
+        await rightGesture.moveBy(const Offset(-12, 0));
+        await tester.pump();
+      }
+      await rightGesture.up();
+      await tester.pumpAndSettle();
 
       bool isRed(Container container) {
         final Decoration? decoration = container.decoration;
@@ -933,8 +963,12 @@ void main() {
         ],
       );
       expect(
-        find.descendant(of: cardWithId('swipe'), matching: find.text('Active')),
-        findsOneWidget,
+        tester
+            .widget<Container>(
+              find.byKey(const Key('grocery-list-status-bar-swipe')),
+            )
+            .color,
+        GroceryListStatusAccent.active,
       );
       expect(find.text('Status restored.'), findsOneWidget);
     });
@@ -1036,5 +1070,306 @@ void main() {
         expect(find.text('New grocery list'), findsOneWidget);
       },
     );
+  });
+
+  group('collapsible list cards and inner status accents', () {
+    testWidgets(
+      'starts collapsed with status-specific financial figures, inner Green/Blue/Red accent bars, and toggles details via bottom-left arrow',
+      (WidgetTester tester) async {
+        final DateTime fixedNow = DateTime(2026, 12, 4, 10);
+        controller = GroceryListController(
+          initialLists: <GroceryList>[
+            GroceryList(
+              id: 'active-budget',
+              title: 'Weekly Market',
+              category: GroceryCategory.weekly,
+              status: GroceryListStatus.active,
+              budget: 1500,
+              updatedAt: fixedNow.add(const Duration(minutes: 3)),
+            ),
+            GroceryList(
+              id: 'active-none',
+              title: 'Quick Errands',
+              status: GroceryListStatus.active,
+              budget: null,
+              updatedAt: fixedNow.add(const Duration(minutes: 2)),
+            ),
+            GroceryList(
+              id: 'done-list',
+              title: 'Weekend BBQ',
+              category: GroceryCategory.party,
+              status: GroceryListStatus.completed,
+              budget: 3000,
+              completedAt: fixedNow.add(const Duration(minutes: 1)),
+              updatedAt: fixedNow.add(const Duration(minutes: 1)),
+            ),
+            GroceryList(
+              id: 'arch-list',
+              title: 'Old Pantry',
+              category: GroceryCategory.other,
+              status: GroceryListStatus.archived,
+              budget: 900,
+              updatedAt: fixedNow,
+            ),
+          ],
+          initialItems: <GroceryListItem>[
+            GroceryListItem(
+              id: 'i-done-active',
+              groceryListId: 'done-list',
+              name: 'Pork',
+              quantity: 2,
+              estimatedUnitPrice: 250.50,
+              sortOrder: 1,
+              productId: 'prod-ok',
+              createdAt: fixedNow,
+              updatedAt: fixedNow,
+            ),
+            // Archived catalog product must be excluded from Estimated Spending.
+            GroceryListItem(
+              id: 'i-done-archived',
+              groceryListId: 'done-list',
+              name: 'Old Spice',
+              quantity: 3,
+              estimatedUnitPrice: 100,
+              sortOrder: 2,
+              productId: 'prod-archived',
+              createdAt: fixedNow,
+              updatedAt: fixedNow,
+            ),
+            GroceryListItem(
+              id: 'i-arch',
+              groceryListId: 'arch-list',
+              name: 'Soap',
+              quantity: 1,
+              estimatedUnitPrice: 85.25,
+              sortOrder: 1,
+              createdAt: fixedNow,
+              updatedAt: fixedNow,
+            ),
+          ],
+          initialArchivedProductIds: const <String>{'prod-archived'},
+          now: () => fixedNow,
+        );
+        await pumpApp(tester);
+
+        // Inner left status bars: Green (Active), Blue (Completed), Red (Archived).
+        expect(
+          tester
+              .widget<Container>(
+                find.byKey(const Key('grocery-list-status-bar-active-budget')),
+              )
+              .color,
+          GroceryListStatusAccent.active,
+        );
+        expect(
+          tester
+              .widget<Container>(
+                find.byKey(const Key('grocery-list-status-bar-done-list')),
+              )
+              .color,
+          GroceryListStatusAccent.completed,
+        );
+        expect(
+          tester
+              .widget<Container>(
+                find.byKey(const Key('grocery-list-status-bar-arch-list')),
+              )
+              .color,
+          GroceryListStatusAccent.archived,
+        );
+
+        // Zero outer swipe background layer rendered at rest.
+        expect(
+          find.byKey(const Key('grocery-list-swipe-action-active-budget-left')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('grocery-list-swipe-action-done-list-left')),
+          findsNothing,
+        );
+
+        // Collapsed by default: secondary details hidden.
+        expect(
+          find.byKey(const Key('grocery-list-details-active-budget')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('grocery-list-details-done-list')),
+          findsNothing,
+        );
+
+        // Primary collapsed financial figures.
+        expect(
+          tester
+              .widget<Text>(
+                find.byKey(
+                  const Key('grocery-list-primary-figure-active-budget'),
+                ),
+              )
+              .data,
+          'Budget: ₱1500.00',
+        );
+        expect(
+          tester
+              .widget<Text>(
+                find.byKey(
+                  const Key('grocery-list-primary-figure-active-none'),
+                ),
+              )
+              .data,
+          'No budget set',
+        );
+        expect(
+          tester
+              .widget<Text>(
+                find.byKey(const Key('grocery-list-primary-figure-done-list')),
+              )
+              .data,
+          'Estimated Spending: ₱501.00',
+        );
+        expect(
+          tester
+              .widget<Text>(
+                find.byKey(const Key('grocery-list-primary-figure-arch-list')),
+              )
+              .data,
+          'Estimated Spending: ₱85.25',
+        );
+
+        // Expand bottom-left dropdown on Completed card -> reveals secondary details.
+        await tester.tap(
+          find.byKey(const Key('grocery-list-expand-done-list')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('grocery-list-details-done-list')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('grocery-list-details-done-list')),
+            matching: find.textContaining('Party · 2 items'),
+          ),
+          findsOneWidget,
+        );
+
+        // Tap again to collapse.
+        await tester.tap(
+          find.byKey(const Key('grocery-list-expand-done-list')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('grocery-list-details-done-list')),
+          findsNothing,
+        );
+        expect(find.textContaining('Actual Spending'), findsNothing);
+      },
+    );
+  });
+
+  group('universal 3-dot Duplicate action', () {
+    for (final GroceryListStatus sourceStatus in GroceryListStatus.values) {
+      testWidgets(
+        'duplicates a ${sourceStatus.label} list into an unchecked Active copy, stays on screen, and offers Open action',
+        (WidgetTester tester) async {
+          final DateTime fixedNow = DateTime(2026, 12, 4, 11);
+          String? openedRoute;
+          Object? openedArgs;
+
+          controller = GroceryListController(
+            initialLists: <GroceryList>[
+              GroceryList(
+                id: 'src',
+                title: 'Source ${sourceStatus.label}',
+                category: GroceryCategory.weekly,
+                status: sourceStatus,
+                budget: 800,
+                completedAt: sourceStatus == GroceryListStatus.completed
+                    ? fixedNow
+                    : null,
+                updatedAt: fixedNow,
+              ),
+            ],
+            initialItems: <GroceryListItem>[
+              GroceryListItem(
+                id: 'src-item',
+                groceryListId: 'src',
+                name: 'Milk',
+                quantity: 2,
+                unit: 'bottle',
+                estimatedUnitPrice: 95.50,
+                notes: 'cold',
+                isChecked: true,
+                sortOrder: 1,
+                productId: 'prod-1',
+                productNameSnapshot: 'Milk',
+                productBrandSnapshot: 'Farm',
+                unitSnapshot: 'bottle',
+                createdAt: fixedNow,
+                updatedAt: fixedNow,
+              ),
+            ],
+            now: () => fixedNow,
+          );
+
+          await tester.binding.setSurfaceSize(const Size(800, 1200));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          await tester.pumpWidget(
+            MaterialApp(
+              onGenerateRoute: (RouteSettings settings) {
+                if (settings.name == AppRoutes.groceryListDetail) {
+                  openedRoute = settings.name;
+                  openedArgs = settings.arguments;
+                  return MaterialPageRoute<void>(
+                    builder: (_) => const Scaffold(body: Text('Detail Opened')),
+                  );
+                }
+                return MaterialPageRoute<void>(
+                  builder: (_) => GroceryListsScreen(controller: controller),
+                );
+              },
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await openCardMenu(tester);
+          await tester.tap(find.text('Duplicate').last);
+          await tester.pumpAndSettle();
+
+          // Created a new independent Active copy with unchecked item and snapshots.
+          expect(controller.lists, hasLength(2));
+          final GroceryList copy = controller.lists.firstWhere(
+            (GroceryList list) => list.id != 'src',
+          );
+          expect(copy.title, 'Source ${sourceStatus.label} (Copy)');
+          expect(copy.status, GroceryListStatus.active);
+          expect(copy.budget, 800);
+          expect(copy.category, GroceryCategory.weekly);
+
+          final GroceryListItem copiedItem = controller
+              .itemsForList(copy.id)
+              .single;
+          expect(copiedItem.id, isNot('src-item'));
+          expect(copiedItem.isChecked, isFalse);
+          expect(copiedItem.quantity, 2);
+          expect(copiedItem.estimatedUnitPrice, 95.5);
+          expect(copiedItem.productNameSnapshot, 'Milk');
+          expect(copiedItem.productBrandSnapshot, 'Farm');
+          expect(copiedItem.unitSnapshot, 'bottle');
+
+          // Stayed on GroceryListsScreen and showed SnackBar with Open button.
+          expect(find.text('Grocery Lists'), findsOneWidget);
+          expect(openedRoute, isNull);
+          expect(find.widgetWithText(SnackBarAction, 'Open'), findsOneWidget);
+
+          // Tapping Open navigates to the newly duplicated list.
+          await tester.tap(find.widgetWithText(SnackBarAction, 'Open'));
+          await tester.pumpAndSettle();
+          expect(openedRoute, AppRoutes.groceryListDetail);
+          expect(openedArgs, copy.id);
+          expect(find.text('Detail Opened'), findsOneWidget);
+        },
+      );
+    }
   });
 }

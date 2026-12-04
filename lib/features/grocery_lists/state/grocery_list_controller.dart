@@ -774,10 +774,13 @@ class GroceryListController extends ChangeNotifier {
                 : item.estimatedTotalCentavos),
       );
       final double total = totalCentavos / 100;
-      if (list.itemCount != items.length || list.estimatedTotal != total) {
+      if (list.itemCount != items.length ||
+          list.estimatedTotal != total ||
+          list.estimatedTotalCentavos != totalCentavos) {
         _lists[index] = list.copyWith(
           itemCount: items.length,
           estimatedTotal: total,
+          estimatedTotalCentavos: totalCentavos,
         );
       }
     }

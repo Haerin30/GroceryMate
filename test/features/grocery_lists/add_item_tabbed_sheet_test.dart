@@ -249,4 +249,34 @@ void main() {
       expect(listController.itemsForList(listId).single.quantity, 2);
     },
   );
+
+  testWidgets(
+    'pins Add Item card at bottom (not AppBar) on Active lists and hides it on Completed and Archived lists',
+    (WidgetTester tester) async {
+      await pumpDetail(tester);
+
+      // Active list: Add Item is in the bottom card, NOT in the top AppBar.
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byKey(const Key('grocery-add-item-button')),
+        ),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('grocery-add-item-card')), findsOneWidget);
+      expect(find.byKey(const Key('grocery-add-item-button')), findsOneWidget);
+
+      // Completed list: bottom Add Item card is hidden.
+      await listController.completeList(listId);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('grocery-add-item-card')), findsNothing);
+      expect(find.byKey(const Key('grocery-add-item-button')), findsNothing);
+
+      // Archived list: bottom Add Item card stays hidden.
+      await listController.setStatus(listId, GroceryListStatus.archived);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('grocery-add-item-card')), findsNothing);
+      expect(find.byKey(const Key('grocery-add-item-button')), findsNothing);
+    },
+  );
 }

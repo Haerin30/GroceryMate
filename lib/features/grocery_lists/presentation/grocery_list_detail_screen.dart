@@ -560,20 +560,13 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
                   : list?.title ?? 'Grocery List',
             ),
             actions: <Widget>[
-              if (!_isEditMode && !readOnly) ...<Widget>[
+              if (!_isEditMode && !readOnly)
                 IconButton(
                   key: const Key('grocery-scan-button'),
                   icon: const Icon(Icons.barcode_reader),
                   tooltip: 'Scan barcode',
                   onPressed: _openScanner,
                 ),
-                IconButton(
-                  key: const Key('grocery-add-item-button'),
-                  icon: const Icon(Icons.add),
-                  tooltip: 'Add item',
-                  onPressed: _openAddItemSheet,
-                ),
-              ],
               if (!readOnly)
                 IconButton(
                   key: const Key('grocery-edit-items-button'),
@@ -674,8 +667,77 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
                       readOnly: readOnly,
                       grouped: list.status == GroceryListStatus.completed,
                     ),
+                    const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
                   ],
                 ),
+          bottomNavigationBar: !readOnly && !_isEditMode
+              ? SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                    child: Card(
+                      key: const Key('grocery-add-item-card'),
+                      color: theme.colorScheme.primaryContainer,
+                      elevation: 2,
+                      clipBehavior: Clip.antiAlias,
+                      margin: EdgeInsets.zero,
+                      child: InkWell(
+                        key: const Key('grocery-add-item-button'),
+                        onTap: _openAddItemSheet,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              CircleAvatar(
+                                radius: 18,
+                                backgroundColor: theme.colorScheme.primary,
+                                foregroundColor: theme.colorScheme.onPrimary,
+                                child: const Icon(Icons.add, size: 20),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      'Add Item',
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onPrimaryContainer,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                    Text(
+                                      'Custom item, catalog, or barcode scan',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onPrimaryContainer
+                                                .withValues(alpha: 0.85),
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.keyboard_arrow_up,
+                                color: theme.colorScheme.onPrimaryContainer,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
         );
       },
     );
