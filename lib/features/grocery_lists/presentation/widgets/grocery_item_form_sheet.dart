@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/php_currency_formatter.dart';
 import '../../../products/domain/product.dart';
 import '../../../products/domain/product_category.dart';
 import '../../../products/domain/product_input.dart';
@@ -7,6 +8,7 @@ import '../../../products/domain/product_unit.dart';
 import '../../../products/state/product_controller.dart';
 import '../../domain/grocery_list_item.dart';
 import '../../domain/grocery_list_item_input.dart';
+import '../../domain/grocery_list_item_money.dart';
 
 typedef GroceryItemFormSubmit = Future<void> Function(
   GroceryListItemInput input,
@@ -26,6 +28,7 @@ class GroceryItemFormSheet extends StatefulWidget {
     this.product,
     this.initialName,
     this.productController,
+    this.embedded = false,
   });
 
   final String listId;
@@ -34,6 +37,10 @@ class GroceryItemFormSheet extends StatefulWidget {
   final Product? product;
   final String? initialName;
   final ProductController? productController;
+
+  /// True when rendered inside [AddItemTabbedSheet], which already owns the
+  /// outer sheet header, [SafeArea], and keyboard inset padding.
+  final bool embedded;
 
   @override
   State<GroceryItemFormSheet> createState() => _GroceryItemFormSheetState();
@@ -67,10 +74,13 @@ class _GroceryItemFormSheetState extends State<GroceryItemFormSheet> {
     _quantityController = TextEditingController(
       text: item == null ? '1' : _formatNumber(item.quantity),
     );
+    final int? priceCentavos = GroceryListItemMoney.priceToCentavos(
+      item?.estimatedUnitPrice,
+    );
     _priceController = TextEditingController(
-      text: item?.estimatedUnitPrice == null
+      text: priceCentavos == null
           ? ''
-          : _formatNumber(item!.estimatedUnitPrice!),
+          : PhpCurrencyFormatter.formatEditableCentavos(priceCentavos),
     );
     _notesController = TextEditingController(text: item?.notes ?? '');
 
@@ -119,24 +129,21 @@ class _GroceryItemFormSheetState extends State<GroceryItemFormSheet> {
   String? _validateQuantity(String? value) {
     final double? parsed = double.tryParse((value ?? '').trim());
     if (parsed == null) return 'Enter a quantity.';
+    if (parsed < 1) return 'Quantity must be at least 1.';
     try {
       GroceryListItemInput.cleanQuantity(parsed);
       return null;
     } catch (_) {
-      return 'Quantity must be greater than zero.';
+      return 'Quantity must be at least 1.';
     }
   }
 
   String? _validatePrice(String? value) {
-    final String text = (value ?? '').trim();
-    if (text.isEmpty) return null;
-    final double? parsed = double.tryParse(text);
-    if (parsed == null) return 'Enter a valid price.';
     try {
-      GroceryListItemInput.cleanEstimatedUnitPrice(parsed);
+      PhpCurrencyFormatter.parseNonNegativeCentavos(value ?? '');
       return null;
-    } catch (_) {
-      return 'Price cannot be negative.';
+    } on FormatException catch (error) {
+      return error.message;
     }
   }
 
@@ -149,8 +156,12 @@ class _GroceryItemFormSheetState extends State<GroceryItemFormSheet> {
 
     try {
       final double quantity = double.parse(_quantityController.text.trim());
-      final String priceText = _priceController.text.trim();
-      final double? price = priceText.isEmpty ? null : double.parse(priceText);
+      final int? priceCentavos = PhpCurrencyFormatter.parseNonNegativeCentavos(
+        _priceController.text,
+      );
+      final double? price = GroceryListItemMoney.priceFromCentavos(
+        priceCentavos,
+      );
       final GroceryListItem? item = widget.item;
       final Product? product = widget.product;
 
@@ -200,20 +211,20 @@ class _GroceryItemFormSheetState extends State<GroceryItemFormSheet> {
     final bool showCatalogOption =
         !_isEdit && !_fromCatalog && widget.productController != null;
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          12,
-          20,
-          MediaQuery.viewInsetsOf(context).bottom + 20,
-        ),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
+    final Widget scrollForm = SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        widget.embedded ? 16 : 12,
+        20,
+        widget.embedded ? 20 : MediaQuery.viewInsetsOf(context).bottom + 20,
+      ),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (!widget.embedded) ...<Widget>[
               Text(
                 _isEdit ? 'Edit item' : 'Add item',
                 style: theme.textTheme.headlineSmall,
@@ -224,130 +235,135 @@ class _GroceryItemFormSheetState extends State<GroceryItemFormSheet> {
                   'Catalog product · name and unit are snapshots',
                   style: theme.textTheme.bodySmall,
                 ),
-              if (_formError != null) ...<Widget>[
-                const SizedBox(height: 12),
-                Text(
-                  _formError!,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              ],
-              const SizedBox(height: 16),
-              TextFormField(
-                key: const Key('grocery-item-name-field'),
-                controller: _nameController,
-                decoration: _decoration(
-                  'Item name',
-                  prefixIcon: Icons.shopping_basket_outlined,
-                ),
-                validator: _validateName,
-              ),
+            ],
+            if (_formError != null) ...<Widget>[
               const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(
-                    flex: 2,
-                    child: TextFormField(
-                      key: const Key('grocery-item-quantity-field'),
-                      controller: _quantityController,
-                      decoration: _decoration('Quantity'),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      validator: _validateQuantity,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 3,
-                    child: DropdownButtonFormField<ProductUnit>(
-                      key: const Key('grocery-item-unit-field'),
-                      initialValue: _unit,
-                      decoration: _decoration('Unit'),
-                      isExpanded: true,
-                      items: <DropdownMenuItem<ProductUnit>>[
-                        for (final ProductUnit unit in ProductUnit.values)
-                          DropdownMenuItem<ProductUnit>(
-                            value: unit,
-                            child: Text(unit.label),
-                          ),
-                      ],
-                      onChanged: (ProductUnit? value) =>
-                          setState(() => _unit = value ?? ProductUnit.piece),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                key: const Key('grocery-item-price-field'),
-                controller: _priceController,
-                decoration: _decoration(
-                  'Estimated unit price (₱)',
-                  prefixIcon: Icons.currency_exchange,
-                ),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                validator: _validatePrice,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                key: const Key('grocery-item-notes-field'),
-                controller: _notesController,
-                decoration: _decoration(
-                  'Notes (optional)',
-                  prefixIcon: Icons.notes_outlined,
-                ),
-                maxLines: 3,
-              ),
-              if (showCatalogOption) ...<Widget>[
-                const SizedBox(height: 12),
-                SwitchListTile.adaptive(
-                  key: const Key('grocery-item-save-catalog-switch'),
-                  value: _saveToCatalog,
-                  title: const Text('Also save to Product Catalog'),
-                  subtitle: const Text('Optional — off by default'),
-                  onChanged: (bool value) =>
-                      setState(() => _saveToCatalog = value),
-                ),
-                if (_saveToCatalog) ...<Widget>[
-                  DropdownButtonFormField<String>(
-                    key: const Key('grocery-item-catalog-category-field'),
-                    initialValue: _catalogCategoryId,
-                    decoration: _decoration('Product category'),
-                    items: <DropdownMenuItem<String>>[
-                      for (final ProductCategory category in categories)
-                        DropdownMenuItem<String>(
-                          value: category.id,
-                          child: Text(category.name),
-                        ),
-                    ],
-                    onChanged: (String? value) =>
-                        setState(() => _catalogCategoryId = value),
-                  ),
-                ],
-              ],
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: <Widget>[
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    key: const Key('grocery-item-save-button'),
-                    onPressed: _saving ? null : _save,
-                    child: Text(_saving ? 'Saving…' : 'Save'),
-                  ),
-                ],
+              Text(
+                _formError!,
+                style: TextStyle(color: theme.colorScheme.error),
               ),
             ],
-          ),
+            if (!widget.embedded) const SizedBox(height: 16),
+            TextFormField(
+              key: const Key('grocery-item-name-field'),
+              controller: _nameController,
+              decoration: _decoration(
+                'Item name',
+                prefixIcon: Icons.shopping_basket_outlined,
+              ),
+              validator: _validateName,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                  flex: 2,
+                  child: TextFormField(
+                    key: const Key('grocery-item-quantity-field'),
+                    controller: _quantityController,
+                    decoration: _decoration('Quantity'),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    validator: _validateQuantity,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 3,
+                  child: DropdownButtonFormField<ProductUnit>(
+                    key: const Key('grocery-item-unit-field'),
+                    initialValue: _unit,
+                    decoration: _decoration('Unit'),
+                    isExpanded: true,
+                    items: <DropdownMenuItem<ProductUnit>>[
+                      for (final ProductUnit unit in ProductUnit.values)
+                        DropdownMenuItem<ProductUnit>(
+                          value: unit,
+                          child: Text(unit.label),
+                        ),
+                    ],
+                    onChanged: (ProductUnit? value) =>
+                        setState(() => _unit = value ?? ProductUnit.piece),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('grocery-item-price-field'),
+              controller: _priceController,
+              decoration: _decoration(
+                'Estimated unit price (₱)',
+                prefixIcon: Icons.currency_exchange,
+              ),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              validator: _validatePrice,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('grocery-item-notes-field'),
+              controller: _notesController,
+              decoration: _decoration(
+                'Notes (optional)',
+                prefixIcon: Icons.notes_outlined,
+              ),
+              maxLines: 3,
+            ),
+            if (showCatalogOption) ...<Widget>[
+              const SizedBox(height: 12),
+              SwitchListTile.adaptive(
+                key: const Key('grocery-item-save-catalog-switch'),
+                value: _saveToCatalog,
+                title: const Text('Also save to Product Catalog'),
+                subtitle: const Text('Optional — off by default'),
+                onChanged: (bool value) =>
+                    setState(() => _saveToCatalog = value),
+              ),
+              if (_saveToCatalog) ...<Widget>[
+                DropdownButtonFormField<String>(
+                  key: const Key('grocery-item-catalog-category-field'),
+                  initialValue: _catalogCategoryId,
+                  decoration: _decoration('Product category'),
+                  items: <DropdownMenuItem<String>>[
+                    for (final ProductCategory category in categories)
+                      DropdownMenuItem<String>(
+                        value: category.id,
+                        child: Text(category.name),
+                      ),
+                  ],
+                  onChanged: (String? value) =>
+                      setState(() => _catalogCategoryId = value),
+                ),
+              ],
+            ],
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Cancel'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  key: const Key('grocery-item-save-button'),
+                  onPressed: _saving ? null : _save,
+                  child: Text(_saving ? 'Saving…' : 'Save'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
+
+    if (widget.embedded) {
+      return scrollForm;
+    }
+    return SafeArea(child: scrollForm);
   }
 }

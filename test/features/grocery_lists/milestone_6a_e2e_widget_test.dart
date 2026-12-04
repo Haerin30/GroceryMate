@@ -122,7 +122,7 @@ void main() {
       // Item 1: From Product Catalog (Whole Milk, qty 2 -> incremented to 3).
       await tester.tap(find.byKey(const Key('grocery-add-item-button')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('add-from-catalog')));
+      await tester.tap(find.byKey(const Key('add-item-tab-catalog')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key('catalog-product-${catalogMilk.id}')));
       await tester.pumpAndSettle();
@@ -165,9 +165,8 @@ void main() {
       );
 
       // Item 2: Quick Custom Item (Sourdough Bread, qty 2, ₱120.00).
+      // The tabbed Add Item sheet opens directly on Custom Item (index 0).
       await tester.tap(find.byKey(const Key('grocery-add-item-button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('add-custom-item')));
       await tester.pumpAndSettle();
 
       await tester.enterText(
