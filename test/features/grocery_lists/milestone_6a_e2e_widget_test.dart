@@ -81,7 +81,9 @@ void main() {
       // 1. Create a new Grocery List
       // ---------------------------------------------------------------------
       const String listTitle = 'Milestone 6A Market Run';
-      await tester.tap(find.byTooltip('Add List'));
+      await tester.tap(find.byKey(const Key('home-speed-dial-fab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('speed-dial-action-add-list')));
       await tester.pumpAndSettle();
 
       expect(find.text('New grocery list'), findsOneWidget);

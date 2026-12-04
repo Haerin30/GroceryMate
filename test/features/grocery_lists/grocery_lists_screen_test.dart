@@ -54,7 +54,9 @@ void main() {
   }
 
   Future<void> openAddForm(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Add List'));
+    await tester.tap(find.byKey(const Key('home-speed-dial-fab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('speed-dial-action-add-list')));
     await tester.pumpAndSettle();
   }
 
@@ -936,5 +938,103 @@ void main() {
       );
       expect(find.text('Status restored.'), findsOneWidget);
     });
+  });
+
+  group('expandable FAB', () {
+    testWidgets(
+      'hides top-right AppBar actions, expands on tap, and collapses via scrim or FAB',
+      (WidgetTester tester) async {
+        await pumpApp(tester, size: const Size(400, 900));
+
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.byIcon(Icons.add),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.byIcon(Icons.barcode_reader),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.byIcon(Icons.calculate),
+          ),
+          findsNothing,
+        );
+
+        // Collapsed by default.
+        expect(find.text('Add List'), findsNothing);
+        expect(find.text('Barcode Scan'), findsNothing);
+        expect(find.text('Quick Calculate'), findsNothing);
+
+        // Tapping the main FAB expands all 3 actions.
+        await tester.tap(find.byKey(const Key('home-speed-dial-fab')));
+        await tester.pumpAndSettle();
+        expect(find.text('Add List'), findsOneWidget);
+        expect(find.text('Barcode Scan'), findsOneWidget);
+        expect(find.text('Quick Calculate'), findsOneWidget);
+
+        // Tapping the backdrop scrim collapses the menu.
+        await tester.tapAt(const Offset(40, 200));
+        await tester.pumpAndSettle();
+        expect(find.text('Add List'), findsNothing);
+
+        // Expanding again and tapping the main FAB closes the menu.
+        await tester.tap(find.byKey(const Key('home-speed-dial-fab')));
+        await tester.pumpAndSettle();
+        expect(find.text('Barcode Scan'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('home-speed-dial-fab')));
+        await tester.pumpAndSettle();
+        expect(find.text('Barcode Scan'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'triggers Add List, Barcode Scan, and Quick Calculate and collapses menu',
+      (WidgetTester tester) async {
+        await pumpApp(tester, size: const Size(400, 900));
+
+        // 1. Barcode Scan
+        await tester.tap(find.byKey(const Key('home-speed-dial-fab')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('speed-dial-action-barcode-scan')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Barcode Scan'), findsNothing);
+        expect(
+          find.text('Open a grocery list to scan an item.'),
+          findsOneWidget,
+        );
+
+        // 2. Quick Calculate
+        await tester.tap(find.byKey(const Key('home-speed-dial-fab')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('speed-dial-action-quick-calculate')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Quick Calculate'), findsNothing);
+        expect(find.text('Calculator is coming soon.'), findsOneWidget);
+
+        // 3. Add List
+        await tester.tap(find.byKey(const Key('home-speed-dial-fab')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('speed-dial-action-add-list')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Add List'), findsNothing);
+        expect(find.text('New grocery list'), findsOneWidget);
+      },
+    );
   });
 }

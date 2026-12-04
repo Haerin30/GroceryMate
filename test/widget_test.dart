@@ -13,9 +13,38 @@ void main() {
     expect(find.text('Grocery Lists'), findsOneWidget);
     expect(find.text('Your lists'), findsOneWidget);
     expect(find.byIcon(Icons.menu), findsOneWidget);
-    expect(find.byIcon(Icons.add), findsOneWidget);
-    expect(find.byIcon(Icons.barcode_reader), findsOneWidget);
-    expect(find.byIcon(Icons.calculate), findsOneWidget);
+
+    // Top-right AppBar actions were moved into the expandable bottom-right FAB.
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byIcon(Icons.add),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byIcon(Icons.barcode_reader),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byIcon(Icons.calculate),
+      ),
+      findsNothing,
+    );
+
+    expect(find.byKey(const Key('home-speed-dial-fab')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home-speed-dial-fab')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add List'), findsOneWidget);
+    expect(find.text('Barcode Scan'), findsOneWidget);
+    expect(find.text('Quick Calculate'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home-speed-dial-scrim')));
+    await tester.pumpAndSettle();
 
     for (final String filter in <String>[
       'All',

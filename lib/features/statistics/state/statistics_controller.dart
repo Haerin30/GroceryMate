@@ -10,8 +10,8 @@ import '../../products/data/product_repository.dart';
 import '../../products/domain/product.dart';
 import '../domain/spending_statistics.dart';
 
-/// ChangeNotifier that derives [SpendingStatistics] from completed grocery
-/// lists and their items.
+/// ChangeNotifier that derives [SpendingStatistics], time-period bar buckets,
+/// and comparison pie slices from repository streams.
 ///
 /// When a [repository] is supplied, stream subscriptions keep the computed
 /// metrics synchronized with SQLite. Without one, the controller operates on
@@ -23,6 +23,9 @@ class StatisticsController extends ChangeNotifier {
     List<GroceryList>? initialLists,
     List<GroceryListItem>? initialItems,
     Set<String>? initialArchivedProductIds,
+    StatisticsTimePeriod initialPeriod = StatisticsTimePeriod.weekly,
+    StatisticsPieComparison initialPieComparison =
+        StatisticsPieComparison.historyByCategory,
   }) : _lists = List<GroceryList>.of(
          initialLists ??
              (repository == null ? sampleGroceryLists : const <GroceryList>[]),
@@ -30,7 +33,9 @@ class StatisticsController extends ChangeNotifier {
        _items = List<GroceryListItem>.of(
          initialItems ?? const <GroceryListItem>[],
        ),
-       _archivedProductIds = <String>{...?initialArchivedProductIds} {
+       _archivedProductIds = <String>{...?initialArchivedProductIds},
+       _selectedPeriod = initialPeriod,
+       _selectedPieComparison = initialPieComparison {
     _recompute();
     if (repository != null) {
       _listenToLists(repository);
@@ -49,10 +54,44 @@ class StatisticsController extends ChangeNotifier {
   StreamSubscription<List<Product>>? _activeProductsSubscription;
   StreamSubscription<List<Product>>? _archivedProductsSubscription;
 
+  StatisticsTimePeriod _selectedPeriod;
+  StatisticsPieComparison _selectedPieComparison;
+
   SpendingStatistics _statistics = SpendingStatistics.empty;
+  List<SpendingBarBucket> _barBuckets = const <SpendingBarBucket>[];
+  List<SpendingPieSlice> _pieSlices = const <SpendingPieSlice>[];
   bool _disposed = false;
 
   SpendingStatistics get statistics => _statistics;
+  StatisticsTimePeriod get selectedPeriod => _selectedPeriod;
+  StatisticsPieComparison get selectedPieComparison => _selectedPieComparison;
+  List<SpendingBarBucket> get barBuckets => _barBuckets;
+  List<SpendingPieSlice> get pieSlices => _pieSlices;
+
+  int get barPeriodTotalCentavos => _barBuckets.fold<int>(
+    0,
+    (int sum, SpendingBarBucket bucket) =>
+        sum + bucket.estimatedSpendingCentavos,
+  );
+
+  int get pieTotalCentavos => _pieSlices.fold<int>(
+    0,
+    (int sum, SpendingPieSlice slice) => sum + slice.estimatedSpendingCentavos,
+  );
+
+  void setSelectedPeriod(StatisticsTimePeriod period) {
+    if (_selectedPeriod == period) return;
+    _selectedPeriod = period;
+    _recomputeBarBuckets();
+    _notify();
+  }
+
+  void setSelectedPieComparison(StatisticsPieComparison comparison) {
+    if (_selectedPieComparison == comparison) return;
+    _selectedPieComparison = comparison;
+    _recomputePieSlices();
+    _notify();
+  }
 
   void _listenToLists(GroceryListRepository repository) {
     _listsSubscription = repository.watchLists().listen((
@@ -110,6 +149,26 @@ class StatisticsController extends ChangeNotifier {
     _statistics = SpendingStatistics.compute(
       lists: _lists,
       items: _items,
+      archivedProductIds: _archivedProductIds,
+    );
+    _recomputeBarBuckets();
+    _recomputePieSlices();
+  }
+
+  void _recomputeBarBuckets() {
+    _barBuckets = SpendingStatistics.computeBarBuckets(
+      lists: _lists,
+      items: _items,
+      period: _selectedPeriod,
+      archivedProductIds: _archivedProductIds,
+    );
+  }
+
+  void _recomputePieSlices() {
+    _pieSlices = SpendingStatistics.computePieSlices(
+      lists: _lists,
+      items: _items,
+      comparison: _selectedPieComparison,
       archivedProductIds: _archivedProductIds,
     );
   }

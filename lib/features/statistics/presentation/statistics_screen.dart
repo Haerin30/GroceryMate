@@ -8,9 +8,11 @@ import '../../grocery_lists/data/grocery_list_repository.dart';
 import '../../products/data/product_repository.dart';
 import '../domain/spending_statistics.dart';
 import '../state/statistics_controller.dart';
+import 'widgets/estimated_spending_bar_chart.dart';
+import 'widgets/estimated_spending_pie_chart.dart';
 
-/// Displays Estimated Spending statistics derived strictly from Completed
-/// grocery lists.
+/// Displays Estimated Spending statistics, a time-period filterable bar graph,
+/// and a comparison pie chart derived from grocery list data.
 class StatisticsScreen extends StatefulWidget {
   const StatisticsScreen({
     super.key,
@@ -115,6 +117,108 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     ),
                     const SizedBox(height: 24),
                     Text(
+                      'Estimated Spending Trend',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Card(
+                      key: const Key('statistics-bar-graph-card'),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            SegmentedButton<StatisticsTimePeriod>(
+                              key: const Key('statistics-period-selector'),
+                              showSelectedIcon: false,
+                              segments: <ButtonSegment<StatisticsTimePeriod>>[
+                                for (final StatisticsTimePeriod period
+                                    in StatisticsTimePeriod.values)
+                                  ButtonSegment<StatisticsTimePeriod>(
+                                    value: period,
+                                    label: Text(period.label),
+                                  ),
+                              ],
+                              selected: <StatisticsTimePeriod>{
+                                _controller.selectedPeriod,
+                              },
+                              onSelectionChanged:
+                                  (Set<StatisticsTimePeriod> selection) {
+                                    if (selection.isNotEmpty) {
+                                      _controller.setSelectedPeriod(
+                                        selection.first,
+                                      );
+                                    }
+                                  },
+                            ),
+                            const SizedBox(height: 14),
+                            EstimatedSpendingBarChart(
+                              period: _controller.selectedPeriod,
+                              buckets: _controller.barBuckets,
+                              periodTotalCentavos:
+                                  _controller.barPeriodTotalCentavos,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      'Estimated Spending Comparison',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Card(
+                      key: const Key('statistics-pie-chart-card'),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            SegmentedButton<StatisticsPieComparison>(
+                              key: const Key('statistics-pie-selector'),
+                              showSelectedIcon: false,
+                              segments:
+                                  <ButtonSegment<StatisticsPieComparison>>[
+                                    for (final StatisticsPieComparison mode
+                                        in StatisticsPieComparison.values)
+                                      ButtonSegment<StatisticsPieComparison>(
+                                        value: mode,
+                                        label: Text(
+                                          mode.shortLabel,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                  ],
+                              selected: <StatisticsPieComparison>{
+                                _controller.selectedPieComparison,
+                              },
+                              onSelectionChanged:
+                                  (Set<StatisticsPieComparison> selection) {
+                                    if (selection.isNotEmpty) {
+                                      _controller.setSelectedPieComparison(
+                                        selection.first,
+                                      );
+                                    }
+                                  },
+                            ),
+                            const SizedBox(height: 14),
+                            EstimatedSpendingPieChart(
+                              comparison: _controller.selectedPieComparison,
+                              slices: _controller.pieSlices,
+                              totalCentavos: _controller.pieTotalCentavos,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
                       'Estimated Spending by Category',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
@@ -187,11 +291,13 @@ class _TotalSpendingCard extends StatelessWidget {
                   size: 20,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'Total Estimated Spending',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: colors.onPrimaryContainer,
-                    fontWeight: FontWeight.w600,
+                Expanded(
+                  child: Text(
+                    'Total Estimated Spending',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: colors.onPrimaryContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
