@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/utils/php_currency_formatter.dart';
 import '../../grocery_lists/domain/grocery_category.dart';
 import '../../grocery_lists/domain/grocery_list.dart';
 import '../../grocery_lists/domain/grocery_list_item.dart';
@@ -170,14 +171,8 @@ class SpendingStatistics {
   }
 
   /// Formats integer PHP centavos as `₱0.00` without floating-point math.
-  static String formatCentavos(int centavos) {
-    final bool isNegative = centavos < 0;
-    final int absolute = centavos.abs();
-    final int pesos = absolute ~/ 100;
-    final int remainder = absolute % 100;
-    final String paddedCentavos = remainder.toString().padLeft(2, '0');
-    return '${isNegative ? '-' : ''}₱$pesos.$paddedCentavos';
-  }
+  static String formatCentavos(int centavos) =>
+      PhpCurrencyFormatter.formatCentavos(centavos);
 }
 
 class _CategoryAccumulator {

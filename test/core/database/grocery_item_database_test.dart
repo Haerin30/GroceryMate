@@ -361,7 +361,7 @@ void main() {
       final int versionAfter =
           (await reopened.customSelect('PRAGMA user_version;').get()).first
               .read<int>('user_version');
-      expect(versionAfter, 5);
+      expect(versionAfter, 6);
 
       final List<String> columns =
           (await reopened
