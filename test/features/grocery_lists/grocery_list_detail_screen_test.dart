@@ -122,11 +122,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> chooseAdd(WidgetTester tester, String key) async {
+  Future<void> openAddSheet(WidgetTester tester, {String? tabKey}) async {
     await tester.tap(find.byKey(const Key('grocery-add-item-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(Key(key)));
-    await tester.pumpAndSettle();
+    if (tabKey != null) {
+      await tester.tap(find.byKey(Key(tabKey)));
+      await tester.pumpAndSettle();
+    }
   }
 
   Future<void> saveItem(WidgetTester tester) async {
@@ -162,7 +164,7 @@ void main() {
     expect(find.text('₱0.00'), findsOneWidget);
     final int catalogCount = productController.activeProducts.length;
 
-    await chooseAdd(tester, 'add-custom-item');
+    await openAddSheet(tester);
     await enter(tester, 'grocery-item-name-field', 'Rice');
     await enter(tester, 'grocery-item-quantity-field', '2');
     await enter(tester, 'grocery-item-price-field', '25.50');
@@ -185,7 +187,7 @@ void main() {
     (WidgetTester tester) async {
       await pumpApp(tester);
 
-      await chooseAdd(tester, 'add-from-catalog');
+      await openAddSheet(tester, tabKey: 'add-item-tab-catalog');
       expect(
         find.byKey(const Key('catalog-product-prod-milk')),
         findsOneWidget,
@@ -235,7 +237,7 @@ void main() {
       await pumpApp(tester);
       final int catalogCount = productController.activeProducts.length;
 
-      await chooseAdd(tester, 'add-custom-item');
+      await openAddSheet(tester);
       await enter(tester, 'grocery-item-name-field', 'Leafy greens');
       await tester.tap(
         find.byKey(const Key('grocery-item-save-catalog-switch')),
