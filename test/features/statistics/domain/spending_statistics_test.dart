@@ -277,4 +277,518 @@ void main() {
       expect(SpendingStatistics.formatCentavos(125050), '₱1250.50');
     });
   });
+
+  group('SpendingStatistics.computeBarBuckets', () {
+    GroceryList timedList({
+      required String id,
+      required GroceryListStatus status,
+      required DateTime completedAt,
+      GroceryCategory? category,
+    }) {
+      return GroceryList(
+        id: id,
+        title: 'List $id',
+        category: category,
+        status: status,
+        completedAt: status == GroceryListStatus.completed ? completedAt : null,
+        updatedAt: completedAt,
+      );
+    }
+
+    test('returns empty buckets when no completed lists exist', () {
+      final List<SpendingBarBucket> buckets =
+          SpendingStatistics.computeBarBuckets(
+            lists: <GroceryList>[
+              timedList(
+                id: 'a1',
+                status: GroceryListStatus.active,
+                completedAt: DateTime(2026, 11, 20),
+              ),
+            ],
+            items: <GroceryListItem>[
+              buildItem(
+                id: 'i1',
+                listId: 'a1',
+                quantity: 2,
+                estimatedUnitPrice: 100,
+              ),
+            ],
+            period: StatisticsTimePeriod.weekly,
+          );
+      expect(buckets, isEmpty);
+    });
+
+    test('groups Completed lists across Weekly, Monthly, and Yearly buckets while excluding Active, Archived, and archived products', () {
+      final List<GroceryList> lists = <GroceryList>[
+        timedList(
+          id: 'c-nov18',
+          status: GroceryListStatus.completed,
+          completedAt: DateTime(2026, 11, 18, 10),
+        ),
+        timedList(
+          id: 'c-nov11',
+          status: GroceryListStatus.completed,
+          completedAt: DateTime(2026, 11, 11, 10),
+        ),
+        timedList(
+          id: 'c-oct05',
+          status: GroceryListStatus.completed,
+          completedAt: DateTime(2026, 10, 5, 10),
+        ),
+        timedList(
+          id: 'c-2025',
+          status: GroceryListStatus.completed,
+          completedAt: DateTime(2025, 6, 15, 10),
+        ),
+        timedList(
+          id: 'active-ignored',
+          status: GroceryListStatus.active,
+          completedAt: DateTime(2026, 11, 19, 10),
+        ),
+        timedList(
+          id: 'archived-ignored',
+          status: GroceryListStatus.archived,
+          completedAt: DateTime(2026, 11, 19, 10),
+        ),
+      ];
+
+      final List<GroceryListItem> items = <GroceryListItem>[
+        buildItem(
+          id: 'i1',
+          listId: 'c-nov18',
+          quantity: 2,
+          estimatedUnitPrice: 150.50,
+          productId: 'p-ok',
+        ),
+        buildItem(
+          id: 'i1-arch',
+          listId: 'c-nov18',
+          quantity: 3,
+          estimatedUnitPrice: 500.00,
+          productId: 'p-archived',
+        ),
+        buildItem(
+          id: 'i2',
+          listId: 'c-nov11',
+          quantity: 1,
+          estimatedUnitPrice: 200.00,
+        ),
+        buildItem(
+          id: 'i3',
+          listId: 'c-oct05',
+          quantity: 1,
+          estimatedUnitPrice: 400.00,
+        ),
+        buildItem(
+          id: 'i4',
+          listId: 'c-2025',
+          quantity: 1,
+          estimatedUnitPrice: 750.00,
+        ),
+        buildItem(
+          id: 'i-active',
+          listId: 'active-ignored',
+          quantity: 5,
+          estimatedUnitPrice: 999.00,
+        ),
+        buildItem(
+          id: 'i-archived',
+          listId: 'archived-ignored',
+          quantity: 5,
+          estimatedUnitPrice: 888.00,
+        ),
+      ];
+
+      // Weekly: 6 weeks ending on week of Nov 16, 2026 (Mon).
+      final List<SpendingBarBucket> weekly =
+          SpendingStatistics.computeBarBuckets(
+            lists: lists,
+            items: items,
+            period: StatisticsTimePeriod.weekly,
+            archivedProductIds: const <String>{'p-archived'},
+          );
+      expect(weekly, hasLength(6));
+      expect(weekly.last.key, '2026-11-16');
+      expect(weekly.last.estimatedSpendingCentavos, 30100);
+      expect(weekly[4].key, '2026-11-09');
+      expect(weekly[4].estimatedSpendingCentavos, 20000);
+
+      // Monthly: 6 months ending on Nov 2026.
+      final List<SpendingBarBucket> monthly =
+          SpendingStatistics.computeBarBuckets(
+            lists: lists,
+            items: items,
+            period: StatisticsTimePeriod.monthly,
+            archivedProductIds: const <String>{'p-archived'},
+          );
+      expect(monthly, hasLength(6));
+      expect(monthly.last.key, '2026-11');
+      expect(monthly.last.estimatedSpendingCentavos, 50100);
+      expect(monthly[4].key, '2026-10');
+      expect(monthly[4].estimatedSpendingCentavos, 40000);
+
+      // Yearly: 5 years ending on 2026.
+      final List<SpendingBarBucket> yearly =
+          SpendingStatistics.computeBarBuckets(
+            lists: lists,
+            items: items,
+            period: StatisticsTimePeriod.yearly,
+            archivedProductIds: const <String>{'p-archived'},
+          );
+      expect(yearly, hasLength(5));
+      expect(yearly.last.key, '2026');
+      expect(yearly.last.estimatedSpendingCentavos, 90100);
+      expect(yearly[3].key, '2025');
+      expect(yearly[3].estimatedSpendingCentavos, 75000);
+    });
+  });
+
+  group('SpendingStatistics.computePieSlices', () {
+    test('computes History by Category (Completed only) and All Lists (Active + Completed, Archived excluded)', () {
+      final List<GroceryList> lists = <GroceryList>[
+        buildList(
+          id: 'done-party',
+          title: 'Weekend BBQ',
+          status: GroceryListStatus.completed,
+          category: GroceryCategory.party,
+        ),
+        buildList(
+          id: 'done-uncat',
+          title: 'Quick Errand',
+          status: GroceryListStatus.completed,
+          category: null,
+        ),
+        buildList(
+          id: 'active-weekly',
+          title: 'Current Weekly Cart',
+          status: GroceryListStatus.active,
+          category: GroceryCategory.weekly,
+        ),
+        buildList(
+          id: 'archived-old',
+          title: 'Old Archive',
+          status: GroceryListStatus.archived,
+          category: GroceryCategory.other,
+        ),
+      ];
+
+      final List<GroceryListItem> items = <GroceryListItem>[
+        buildItem(
+          id: 'i1',
+          listId: 'done-party',
+          quantity: 1,
+          estimatedUnitPrice: 300,
+        ),
+        buildItem(
+          id: 'i2',
+          listId: 'done-uncat',
+          quantity: 1,
+          estimatedUnitPrice: 100,
+        ),
+        buildItem(
+          id: 'i3',
+          listId: 'active-weekly',
+          quantity: 1,
+          estimatedUnitPrice: 600,
+        ),
+        buildItem(
+          id: 'i4',
+          listId: 'archived-old',
+          quantity: 1,
+          estimatedUnitPrice: 900,
+        ),
+      ];
+
+      final List<SpendingPieSlice> byCategory =
+          SpendingStatistics.computePieSlices(
+            lists: lists,
+            items: items,
+            comparison: StatisticsPieComparison.historyByCategory,
+          );
+      expect(byCategory, hasLength(2));
+      expect(byCategory[0].label, 'Party');
+      expect(byCategory[0].estimatedSpendingCentavos, 30000);
+      expect(byCategory[0].sharePercent(40000), 75);
+      expect(byCategory[1].label, SpendingStatistics.uncategorizedLabel);
+      expect(byCategory[1].estimatedSpendingCentavos, 10000);
+      expect(byCategory[1].sharePercent(40000), 25);
+
+      final List<SpendingPieSlice> allLists =
+          SpendingStatistics.computePieSlices(
+            lists: lists,
+            items: items,
+            comparison: StatisticsPieComparison.allListsEstimatedSpend,
+          );
+      expect(allLists, hasLength(3));
+      expect(allLists[0].id, 'active-weekly');
+      expect(allLists[0].label, 'Current Weekly Cart');
+      expect(allLists[0].badge, 'Active');
+      expect(allLists[0].estimatedSpendingCentavos, 60000);
+      expect(allLists[0].sharePercent(100000), 60);
+      expect(allLists[1].id, 'done-party');
+      expect(allLists[1].badge, 'Completed');
+      expect(allLists[2].id, 'done-uncat');
+      expect(
+        allLists.any((SpendingPieSlice s) => s.id == 'archived-old'),
+        isFalse,
+      );
+    });
+  });
+
+  group('SpendingStatistics.computeBarBuckets', () {
+    GroceryList timedList({
+      required String id,
+      required GroceryListStatus status,
+      required DateTime completedAt,
+      GroceryCategory? category,
+    }) {
+      return GroceryList(
+        id: id,
+        title: 'List $id',
+        category: category,
+        status: status,
+        completedAt: status == GroceryListStatus.completed ? completedAt : null,
+        updatedAt: completedAt,
+      );
+    }
+
+    test('returns empty buckets when no completed lists exist', () {
+      final List<SpendingBarBucket> buckets =
+          SpendingStatistics.computeBarBuckets(
+            lists: <GroceryList>[
+              timedList(
+                id: 'a1',
+                status: GroceryListStatus.active,
+                completedAt: DateTime(2026, 11, 20),
+              ),
+            ],
+            items: <GroceryListItem>[
+              buildItem(
+                id: 'i1',
+                listId: 'a1',
+                quantity: 2,
+                estimatedUnitPrice: 100,
+              ),
+            ],
+            period: StatisticsTimePeriod.weekly,
+          );
+      expect(buckets, isEmpty);
+    });
+
+    test('groups Completed lists across Weekly, Monthly, and Yearly buckets while excluding Active, Archived, and archived products', () {
+      final List<GroceryList> lists = <GroceryList>[
+        timedList(
+          id: 'c-nov18',
+          status: GroceryListStatus.completed,
+          completedAt: DateTime(2026, 11, 18, 10),
+        ),
+        timedList(
+          id: 'c-nov11',
+          status: GroceryListStatus.completed,
+          completedAt: DateTime(2026, 11, 11, 10),
+        ),
+        timedList(
+          id: 'c-oct05',
+          status: GroceryListStatus.completed,
+          completedAt: DateTime(2026, 10, 5, 10),
+        ),
+        timedList(
+          id: 'c-2025',
+          status: GroceryListStatus.completed,
+          completedAt: DateTime(2025, 6, 15, 10),
+        ),
+        timedList(
+          id: 'active-ignored',
+          status: GroceryListStatus.active,
+          completedAt: DateTime(2026, 11, 19, 10),
+        ),
+        timedList(
+          id: 'archived-ignored',
+          status: GroceryListStatus.archived,
+          completedAt: DateTime(2026, 11, 19, 10),
+        ),
+      ];
+
+      final List<GroceryListItem> items = <GroceryListItem>[
+        buildItem(
+          id: 'i1',
+          listId: 'c-nov18',
+          quantity: 2,
+          estimatedUnitPrice: 150.50,
+          productId: 'p-ok',
+        ),
+        buildItem(
+          id: 'i1-arch',
+          listId: 'c-nov18',
+          quantity: 3,
+          estimatedUnitPrice: 500.00,
+          productId: 'p-archived',
+        ),
+        buildItem(
+          id: 'i2',
+          listId: 'c-nov11',
+          quantity: 1,
+          estimatedUnitPrice: 200.00,
+        ),
+        buildItem(
+          id: 'i3',
+          listId: 'c-oct05',
+          quantity: 1,
+          estimatedUnitPrice: 400.00,
+        ),
+        buildItem(
+          id: 'i4',
+          listId: 'c-2025',
+          quantity: 1,
+          estimatedUnitPrice: 750.00,
+        ),
+        buildItem(
+          id: 'i-active',
+          listId: 'active-ignored',
+          quantity: 5,
+          estimatedUnitPrice: 999.00,
+        ),
+        buildItem(
+          id: 'i-archived',
+          listId: 'archived-ignored',
+          quantity: 5,
+          estimatedUnitPrice: 888.00,
+        ),
+      ];
+
+      // Weekly: 6 weeks ending on week of Nov 16, 2026 (Mon).
+      final List<SpendingBarBucket> weekly =
+          SpendingStatistics.computeBarBuckets(
+            lists: lists,
+            items: items,
+            period: StatisticsTimePeriod.weekly,
+            archivedProductIds: const <String>{'p-archived'},
+          );
+      expect(weekly, hasLength(6));
+      expect(weekly.last.key, '2026-11-16');
+      expect(weekly.last.estimatedSpendingCentavos, 30100);
+      expect(weekly[4].key, '2026-11-09');
+      expect(weekly[4].estimatedSpendingCentavos, 20000);
+
+      // Monthly: 6 months ending on Nov 2026.
+      final List<SpendingBarBucket> monthly =
+          SpendingStatistics.computeBarBuckets(
+            lists: lists,
+            items: items,
+            period: StatisticsTimePeriod.monthly,
+            archivedProductIds: const <String>{'p-archived'},
+          );
+      expect(monthly, hasLength(6));
+      expect(monthly.last.key, '2026-11');
+      expect(monthly.last.estimatedSpendingCentavos, 50100);
+      expect(monthly[4].key, '2026-10');
+      expect(monthly[4].estimatedSpendingCentavos, 40000);
+
+      // Yearly: 5 years ending on 2026.
+      final List<SpendingBarBucket> yearly =
+          SpendingStatistics.computeBarBuckets(
+            lists: lists,
+            items: items,
+            period: StatisticsTimePeriod.yearly,
+            archivedProductIds: const <String>{'p-archived'},
+          );
+      expect(yearly, hasLength(5));
+      expect(yearly.last.key, '2026');
+      expect(yearly.last.estimatedSpendingCentavos, 90100);
+      expect(yearly[3].key, '2025');
+      expect(yearly[3].estimatedSpendingCentavos, 75000);
+    });
+  });
+
+  group('SpendingStatistics.computePieSlices', () {
+    test('computes History by Category (Completed only) and All Lists (Active + Completed, Archived excluded)', () {
+      final List<GroceryList> lists = <GroceryList>[
+        buildList(
+          id: 'done-party',
+          title: 'Weekend BBQ',
+          status: GroceryListStatus.completed,
+          category: GroceryCategory.party,
+        ),
+        buildList(
+          id: 'done-uncat',
+          title: 'Quick Errand',
+          status: GroceryListStatus.completed,
+          category: null,
+        ),
+        buildList(
+          id: 'active-weekly',
+          title: 'Current Weekly Cart',
+          status: GroceryListStatus.active,
+          category: GroceryCategory.weekly,
+        ),
+        buildList(
+          id: 'archived-old',
+          title: 'Old Archive',
+          status: GroceryListStatus.archived,
+          category: GroceryCategory.other,
+        ),
+      ];
+
+      final List<GroceryListItem> items = <GroceryListItem>[
+        buildItem(
+          id: 'i1',
+          listId: 'done-party',
+          quantity: 1,
+          estimatedUnitPrice: 300,
+        ),
+        buildItem(
+          id: 'i2',
+          listId: 'done-uncat',
+          quantity: 1,
+          estimatedUnitPrice: 100,
+        ),
+        buildItem(
+          id: 'i3',
+          listId: 'active-weekly',
+          quantity: 1,
+          estimatedUnitPrice: 600,
+        ),
+        buildItem(
+          id: 'i4',
+          listId: 'archived-old',
+          quantity: 1,
+          estimatedUnitPrice: 900,
+        ),
+      ];
+
+      final List<SpendingPieSlice> byCategory =
+          SpendingStatistics.computePieSlices(
+            lists: lists,
+            items: items,
+            comparison: StatisticsPieComparison.historyByCategory,
+          );
+      expect(byCategory, hasLength(2));
+      expect(byCategory[0].label, 'Party');
+      expect(byCategory[0].estimatedSpendingCentavos, 30000);
+      expect(byCategory[0].sharePercent(40000), 75);
+      expect(byCategory[1].label, SpendingStatistics.uncategorizedLabel);
+      expect(byCategory[1].estimatedSpendingCentavos, 10000);
+      expect(byCategory[1].sharePercent(40000), 25);
+
+      final List<SpendingPieSlice> allLists =
+          SpendingStatistics.computePieSlices(
+            lists: lists,
+            items: items,
+            comparison: StatisticsPieComparison.allListsEstimatedSpend,
+          );
+      expect(allLists, hasLength(3));
+      expect(allLists[0].id, 'active-weekly');
+      expect(allLists[0].label, 'Current Weekly Cart');
+      expect(allLists[0].badge, 'Active');
+      expect(allLists[0].estimatedSpendingCentavos, 60000);
+      expect(allLists[0].sharePercent(100000), 60);
+      expect(allLists[1].id, 'done-party');
+      expect(allLists[1].badge, 'Completed');
+      expect(allLists[2].id, 'done-uncat');
+      expect(
+        allLists.any((SpendingPieSlice s) => s.id == 'archived-old'),
+        isFalse,
+      );
+    });
+  });
 }

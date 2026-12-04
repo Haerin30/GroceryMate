@@ -12,6 +12,7 @@ import '../domain/grocery_list_query.dart';
 import '../state/grocery_list_controller.dart';
 import 'widgets/grocery_list_card.dart';
 import 'widgets/grocery_list_form_sheet.dart';
+import 'widgets/speed_dial_fab.dart';
 
 /// First screen of the app. It renders repository-backed lists and owns the
 /// create/edit/delete/status flows.
@@ -50,6 +51,7 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
   String _categoryId = allCategoriesFilter;
   GroceryListSort _sort = GroceryListSort.recentlyUpdated;
   bool _categoriesExpanded = true;
+  bool _speedDialOpen = false;
 
   List<String> get _categoryIds => <String>[
     allCategoriesFilter,
@@ -324,149 +326,186 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
               ),
             ),
             title: const Text('Grocery Lists'),
-            actions: <Widget>[
-              IconButton(
-                icon: const Icon(Icons.add),
-                tooltip: 'Add List',
-                onPressed: () => _openForm(),
-              ),
-              IconButton(
-                icon: const Icon(Icons.barcode_reader),
-                tooltip: 'Barcode Scanner',
-                onPressed: () =>
-                    _showMessage('Open a grocery list to scan an item.'),
-              ),
-              IconButton(
-                icon: const Icon(Icons.calculate),
-                tooltip: 'Calculator',
-                onPressed: () => _showComingSoon(context, 'Calculator'),
-              ),
-            ],
           ),
           drawer: AppNavigationDrawer(
             selectedDestination: AppDestination.groceryLists,
             onDestinationSelected: _handleDestinationSelected,
           ),
-          body: SafeArea(
-            child: CustomScrollView(
-              slivers: <Widget>[
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                    child: Text(
-                      'Your lists',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+          body: Stack(
+            children: <Widget>[
+              SafeArea(
+                child: CustomScrollView(
+                  slivers: <Widget>[
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                        child: Text(
+                          'Your lists',
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      children: <Widget>[
-                        for (final GroceryListFilter filter
-                            in GroceryListFilter.values)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: ChoiceChip(
-                              label: Text(filter.label),
-                              selected: _filter == filter,
-                              onSelected: (_) =>
-                                  setState(() => _filter = filter),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                SliverToBoxAdapter(child: _categorySection(theme)),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                    child: Row(
-                      children: <Widget>[
-                        Text(
-                          '${visibleLists.length} lists',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const Spacer(),
-                        Flexible(
-                          child: PopupMenuButton<GroceryListSort>(
-                            tooltip: 'Sort lists',
-                            icon: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                const Icon(Icons.sort),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    _sort.label,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.labelLarge,
-                                  ),
+                    SliverToBoxAdapter(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Row(
+                          children: <Widget>[
+                            for (final GroceryListFilter filter
+                                in GroceryListFilter.values)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
                                 ),
-                              ],
-                            ),
-                            onSelected: (GroceryListSort value) =>
-                                setState(() => _sort = value),
-                            itemBuilder: (BuildContext context) =>
-                                <PopupMenuEntry<GroceryListSort>>[
-                                  for (final GroceryListSort option
-                                      in GroceryListSort.values)
-                                    PopupMenuItem<GroceryListSort>(
-                                      value: option,
-                                      child: Text(option.label),
-                                    ),
-                                ],
-                          ),
+                                child: ChoiceChip(
+                                  label: Text(filter.label),
+                                  selected: _filter == filter,
+                                  onSelected: (_) =>
+                                      setState(() => _filter = filter),
+                                ),
+                              ),
+                          ],
                         ),
-                      ],
+                      ),
+                    ),
+                    SliverToBoxAdapter(child: _categorySection(theme)),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                        child: Row(
+                          children: <Widget>[
+                            Text(
+                              '${visibleLists.length} lists',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const Spacer(),
+                            Flexible(
+                              child: PopupMenuButton<GroceryListSort>(
+                                tooltip: 'Sort lists',
+                                icon: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    const Icon(Icons.sort),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        _sort.label,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelLarge,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                onSelected: (GroceryListSort value) =>
+                                    setState(() => _sort = value),
+                                itemBuilder: (BuildContext context) =>
+                                    <PopupMenuEntry<GroceryListSort>>[
+                                      for (final GroceryListSort option
+                                          in GroceryListSort.values)
+                                        PopupMenuItem<GroceryListSort>(
+                                          value: option,
+                                          child: Text(option.label),
+                                        ),
+                                    ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (visibleLists.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: EmptyStateView(
+                          icon: Icons.shopping_cart_outlined,
+                          title: _controller.lists.isEmpty
+                              ? 'No lists yet'
+                              : 'No lists here yet',
+                          message: _controller.lists.isEmpty
+                              ? 'Tap + to add your first grocery list.'
+                              : 'Try another filter or category.',
+                        ),
+                      )
+                    else
+                      SliverList(
+                        delegate: SliverChildBuilderDelegate((
+                          BuildContext context,
+                          int index,
+                        ) {
+                          final GroceryList list = visibleLists[index];
+                          // The id alone is the key. The card keeps its own
+                          // gesture state keyed by this stable identity.
+                          return GroceryListCard(
+                            key: ValueKey<String>('grocery-list-${list.id}'),
+                            groceryList: list,
+                            onTap: () => Navigator.of(context).pushNamed(
+                              AppRoutes.groceryListDetail,
+                              arguments: list.id,
+                            ),
+                            onEdit: () => _openForm(list: list),
+                            onDelete: () => _confirmDelete(list),
+                            onStatusChanged: (GroceryListStatus status) =>
+                                _changeStatus(list, status),
+                          );
+                        }, childCount: visibleLists.length),
+                      ),
+                    const SliverPadding(padding: EdgeInsets.only(bottom: 88)),
+                  ],
+                ),
+              ),
+              if (_speedDialOpen)
+                Positioned.fill(
+                  child: GestureDetector(
+                    key: const Key('home-speed-dial-scrim'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _speedDialOpen = false),
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(begin: 0, end: 1),
+                      duration: const Duration(milliseconds: 220),
+                      builder: (BuildContext context, double value, Widget? _) {
+                        return ColoredBox(
+                          color: theme.colorScheme.scrim.withValues(
+                            alpha: 0.32 * value,
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ),
-                if (visibleLists.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: EmptyStateView(
-                      icon: Icons.shopping_cart_outlined,
-                      title: _controller.lists.isEmpty
-                          ? 'No lists yet'
-                          : 'No lists here yet',
-                      message: _controller.lists.isEmpty
-                          ? 'Tap + to add your first grocery list.'
-                          : 'Try another filter or category.',
-                    ),
-                  )
-                else
-                  SliverList(
-                    delegate: SliverChildBuilderDelegate((
-                      BuildContext context,
-                      int index,
-                    ) {
-                      final GroceryList list = visibleLists[index];
-                      // The id alone is the key. The card keeps its own
-                      // gesture state keyed by this stable identity.
-                      return GroceryListCard(
-                        key: ValueKey<String>('grocery-list-${list.id}'),
-                        groceryList: list,
-                        onTap: () => Navigator.of(context).pushNamed(
-                          AppRoutes.groceryListDetail,
-                          arguments: list.id,
-                        ),
-                        onEdit: () => _openForm(list: list),
-                        onDelete: () => _confirmDelete(list),
-                        onStatusChanged: (GroceryListStatus status) =>
-                            _changeStatus(list, status),
-                      );
-                    }, childCount: visibleLists.length),
-                  ),
-              ],
-            ),
+            ],
+          ),
+          floatingActionButton: SpeedDialFab(
+            isOpen: _speedDialOpen,
+            onToggle: () => setState(() => _speedDialOpen = !_speedDialOpen),
+            onClose: () => setState(() => _speedDialOpen = false),
+            actions: <SpeedDialAction>[
+              SpeedDialAction(
+                key: const Key('speed-dial-action-add-list'),
+                heroTag: 'home-fab-add-list',
+                label: 'Add List',
+                icon: Icons.add,
+                onPressed: () => _openForm(),
+              ),
+              SpeedDialAction(
+                key: const Key('speed-dial-action-barcode-scan'),
+                heroTag: 'home-fab-barcode-scan',
+                label: 'Barcode Scan',
+                icon: Icons.barcode_reader,
+                onPressed: () =>
+                    _showMessage('Open a grocery list to scan an item.'),
+              ),
+              SpeedDialAction(
+                key: const Key('speed-dial-action-quick-calculate'),
+                heroTag: 'home-fab-quick-calculate',
+                label: 'Quick Calculate',
+                icon: Icons.calculate,
+                onPressed: () => _showComingSoon(context, 'Calculator'),
+              ),
+            ],
           ),
         );
       },
