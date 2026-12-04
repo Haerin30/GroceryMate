@@ -56,8 +56,8 @@ class _GroceryScanAppState extends State<GroceryScanApp> {
         return MaterialApp(
           title: AppConstants.appName,
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
+          theme: AppTheme.lightFor(_settingsController.colorTheme),
+          darkTheme: AppTheme.darkFor(_settingsController.colorTheme),
           themeMode: _settingsController.themeMode,
           initialRoute: AppRoutes.groceryLists,
           onGenerateRoute: (RouteSettings settings) =>

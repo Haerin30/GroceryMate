@@ -24,7 +24,7 @@ extension AppThemePreferenceX on AppThemePreference {
 
   String get description => switch (this) {
     AppThemePreference.system => 'Matches your device appearance setting.',
-    AppThemePreference.light => 'Always use the light green theme.',
+    AppThemePreference.light => 'Always use the light theme.',
     AppThemePreference.dark => 'Always use the dark theme.',
   };
 

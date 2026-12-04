@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
+import '../domain/app_color_theme.dart';
 import '../domain/app_theme_preference.dart';
 import 'settings_repository.dart';
 
@@ -10,6 +11,7 @@ class DriftSettingsRepository implements SettingsRepository {
     : _now = now ?? DateTime.now;
 
   static const String themeModeKey = 'theme_mode';
+  static const String colorThemeKey = 'app_color_theme';
 
   final AppDatabase _database;
   final DateTime Function() _now;
@@ -43,6 +45,40 @@ class DriftSettingsRepository implements SettingsRepository {
           AppSettingsCompanion.insert(
             settingKey: themeModeKey,
             value: preference.storageValue,
+            updatedAt: _now().toUtc(),
+          ),
+        );
+  }
+
+  @override
+  Stream<AppColorTheme> watchColorTheme() {
+    final SimpleSelectStatement<$AppSettingsTable, AppSettingRow> query =
+        _database.select(_database.appSettings)..where(
+          ($AppSettingsTable tbl) => tbl.settingKey.equals(colorThemeKey),
+        );
+    return query.watchSingleOrNull().map(
+      (AppSettingRow? row) => AppColorThemeX.fromStorageValue(row?.value),
+    );
+  }
+
+  @override
+  Future<AppColorTheme> getColorTheme() async {
+    final AppSettingRow? row =
+        await (_database.select(_database.appSettings)..where(
+              ($AppSettingsTable tbl) => tbl.settingKey.equals(colorThemeKey),
+            ))
+            .getSingleOrNull();
+    return AppColorThemeX.fromStorageValue(row?.value);
+  }
+
+  @override
+  Future<void> setColorTheme(AppColorTheme theme) async {
+    await _database
+        .into(_database.appSettings)
+        .insertOnConflictUpdate(
+          AppSettingsCompanion.insert(
+            settingKey: colorThemeKey,
+            value: theme.storageValue,
             updatedAt: _now().toUtc(),
           ),
         );

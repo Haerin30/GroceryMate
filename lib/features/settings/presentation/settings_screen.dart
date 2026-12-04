@@ -5,6 +5,7 @@ import '../../../app/router/app_routes.dart';
 import '../../../app/widgets/app_navigation_drawer.dart';
 import '../../../core/constants/app_constants.dart';
 import '../data/settings_repository.dart';
+import '../domain/app_color_theme.dart';
 import '../domain/app_theme_preference.dart';
 import '../state/settings_controller.dart';
 
@@ -36,6 +37,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _controller.setThemePreference(preference);
   }
 
+  Future<void> _selectColorTheme(AppColorTheme colorTheme) async {
+    await _controller.updateColorTheme(colorTheme);
+  }
+
   @override
   void dispose() {
     if (widget.controller == null) {
@@ -53,6 +58,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       listenable: _controller,
       builder: (BuildContext context, Widget? child) {
         final AppThemePreference selected = _controller.themePreference;
+        final AppColorTheme selectedColorTheme = _controller.colorTheme;
 
         return Scaffold(
           appBar: AppBar(title: const Text('Settings')),
@@ -79,6 +85,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 10),
               Card(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     for (
                       int index = 0;
@@ -94,6 +101,84 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             _selectTheme(AppThemePreference.values[index]),
                       ),
                     ],
+                    const Divider(height: 1, indent: 16, endIndent: 16),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'Color Theme',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Low-glare palettes designed for comfortable '
+                            'reading.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: _ColorThemeSwatchCard(
+                                  colorTheme: AppColorTheme.sageGreen,
+                                  selected:
+                                      selectedColorTheme ==
+                                      AppColorTheme.sageGreen,
+                                  onTap: () => _selectColorTheme(
+                                    AppColorTheme.sageGreen,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _ColorThemeSwatchCard(
+                                  colorTheme: AppColorTheme.slateBlue,
+                                  selected:
+                                      selectedColorTheme ==
+                                      AppColorTheme.slateBlue,
+                                  onTap: () => _selectColorTheme(
+                                    AppColorTheme.slateBlue,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: _ColorThemeSwatchCard(
+                                  colorTheme: AppColorTheme.eucalyptusTeal,
+                                  selected:
+                                      selectedColorTheme ==
+                                      AppColorTheme.eucalyptusTeal,
+                                  onTap: () => _selectColorTheme(
+                                    AppColorTheme.eucalyptusTeal,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _ColorThemeSwatchCard(
+                                  colorTheme: AppColorTheme.warmSand,
+                                  selected:
+                                      selectedColorTheme ==
+                                      AppColorTheme.warmSand,
+                                  onTap: () =>
+                                      _selectColorTheme(AppColorTheme.warmSand),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -168,6 +253,101 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+class _ColorThemeSwatchCard extends StatelessWidget {
+  const _ColorThemeSwatchCard({
+    required this.colorTheme,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppColorTheme colorTheme;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme colors = theme.colorScheme;
+    final Brightness brightness = theme.brightness;
+    final Color swatchPrimary = colorTheme.primaryFor(brightness);
+    final Color swatchSurface = colorTheme.surfaceFor(brightness);
+    final Color checkColor =
+        ThemeData.estimateBrightnessForColor(swatchPrimary) == Brightness.dark
+        ? Colors.white
+        : const Color(0xFF1A1E1C);
+
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: '${colorTheme.label} color theme',
+      child: Material(
+        color: selected
+            ? colors.primaryContainer.withValues(alpha: 0.45)
+            : colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          key: Key('settings-color-theme-${colorTheme.storageValue}'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selected ? swatchPrimary : colors.outlineVariant,
+                width: selected ? 2 : 1,
+              ),
+            ),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: swatchSurface,
+                    border: Border.all(color: swatchPrimary, width: 2),
+                  ),
+                  padding: const EdgeInsets.all(3),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: swatchPrimary,
+                    ),
+                    child: selected
+                        ? Icon(
+                            Icons.check,
+                            key: Key(
+                              'settings-color-theme-check-'
+                              '${colorTheme.storageValue}',
+                            ),
+                            size: 16,
+                            color: checkColor,
+                          )
+                        : null,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    colorTheme.label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
