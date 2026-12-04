@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../features/budget/presentation/budget_screen.dart';
 import '../../features/grocery_lists/data/grocery_list_repository.dart';
 import '../../features/grocery_lists/presentation/grocery_list_detail_screen.dart';
 import '../../features/grocery_lists/presentation/grocery_lists_screen.dart';
@@ -8,6 +9,8 @@ import '../../features/grocery_lists/presentation/shopping_history_screen.dart';
 import '../../features/products/data/product_repository.dart';
 import '../../features/products/presentation/products_screen.dart';
 import '../../features/scanner/presentation/barcode_scanner_screen.dart';
+import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/settings/state/settings_controller.dart';
 import '../../features/statistics/presentation/statistics_screen.dart';
 import '../../shared/widgets/coming_soon_view.dart';
 
@@ -26,6 +29,7 @@ abstract final class AppRoutes {
     RouteSettings settings, {
     GroceryListRepository? repository,
     ProductRepository? productRepository,
+    SettingsController? settingsController,
   }) {
     final String name = settings.name ?? groceryLists;
 
@@ -68,6 +72,21 @@ abstract final class AppRoutes {
         ),
       );
     }
+    if (name == budget) {
+      return MaterialPageRoute<dynamic>(
+        settings: settings,
+        builder: (_) => BudgetScreen(
+          repository: repository,
+          productRepository: productRepository,
+        ),
+      );
+    }
+    if (name == AppRoutes.settings) {
+      return MaterialPageRoute<dynamic>(
+        settings: settings,
+        builder: (_) => SettingsScreen(controller: settingsController),
+      );
+    }
     if (name == barcodeScanner) {
       return MaterialPageRoute<dynamic>(
         settings: settings,
@@ -89,8 +108,5 @@ abstract final class AppRoutes {
     );
   }
 
-  static const Map<String, String> _featureTitles = <String, String>{
-    budget: 'Budget',
-    settings: 'Settings',
-  };
+  static const Map<String, String> _featureTitles = <String, String>{};
 }

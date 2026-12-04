@@ -111,4 +111,38 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('opens Budget from the navigation drawer', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const GroceryScanApp());
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(NavigationDrawerDestination, 'Budget'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Budget'), findsOneWidget);
+    expect(find.text('Active Lists Budget Overview'), findsOneWidget);
+    expect(find.text('Budget is coming soon'), findsNothing);
+  });
+
+  testWidgets('opens Settings from the navigation drawer', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const GroceryScanApp());
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(NavigationDrawerDestination, 'Settings'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Appearance'), findsOneWidget);
+    expect(find.text('Settings is coming soon'), findsNothing);
+  });
 }

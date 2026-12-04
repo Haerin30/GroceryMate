@@ -12,6 +12,7 @@ import 'product_tables.dart';
 import 'shopping_session_status.dart';
 import 'shopping_session_status_converter.dart';
 import 'shopping_session_tables.dart';
+import 'settings_tables.dart';
 
 part 'app_database.g.dart';
 
@@ -25,6 +26,7 @@ part 'app_database.g.dart';
     ProductBarcodes,
     ShoppingSessions,
     ShoppingSessionItems,
+    AppSettings,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -49,7 +51,7 @@ class AppDatabase extends _$AppDatabase {
   static final DateTime _seedCreatedAt = DateTime.utc(2026, 10, 1);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -104,6 +106,12 @@ class AppDatabase extends _$AppDatabase {
       // copied or deleted; existing lists simply start with a null timestamp.
       if (from < 5) {
         await _addGroceryListCompletionColumn(migrator);
+      }
+
+      // Schema 6 adds local app preferences (such as theme selection) without
+      // altering any existing tables or user data.
+      if (from < 6) {
+        await _createAppSettingsTable(migrator);
       }
     },
     beforeOpen: (OpeningDetails details) async {
@@ -186,6 +194,18 @@ class AppDatabase extends _$AppDatabase {
     ).get()).toList();
     if (indexes.isEmpty) {
       await migrator.createIndex(groceryListsCompletedAt);
+    }
+  }
+
+  /// Creates the v6 app_settings table only when missing so upgrades remain
+  /// forward-only, non-destructive, and idempotent.
+  Future<void> _createAppSettingsTable(Migrator migrator) async {
+    final List<QueryRow> tables = (await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' "
+      "AND name = 'app_settings'",
+    ).get()).toList();
+    if (tables.isEmpty) {
+      await migrator.createTable(appSettings);
     }
   }
 
