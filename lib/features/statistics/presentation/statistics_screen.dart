@@ -38,13 +38,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       );
 
   void _handleDestinationSelected(AppDestination destination) {
-    Navigator.of(context).pop();
-    if (destination == AppDestination.groceryLists) {
-      Navigator.of(context).pushNamed(AppRoutes.groceryLists);
-      return;
-    }
-    if (destination == AppDestination.statistics) return;
-    Navigator.of(context).pushNamed(destination.route);
+    AppRoutes.navigateFromDrawer(
+      context,
+      destination: destination,
+      currentDestination: AppDestination.statistics,
+    );
   }
 
   @override

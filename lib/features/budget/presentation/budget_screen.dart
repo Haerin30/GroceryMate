@@ -37,13 +37,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
       );
 
   void _handleDestinationSelected(AppDestination destination) {
-    Navigator.of(context).pop();
-    if (destination == AppDestination.groceryLists) {
-      Navigator.of(context).pushNamed(AppRoutes.groceryLists);
-      return;
-    }
-    if (destination == AppDestination.budget) return;
-    Navigator.of(context).pushNamed(destination.route);
+    AppRoutes.navigateFromDrawer(
+      context,
+      destination: destination,
+      currentDestination: AppDestination.budget,
+    );
   }
 
   void _showMessage(String message) {
