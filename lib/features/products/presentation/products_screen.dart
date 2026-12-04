@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/router/app_destination.dart';
+import '../../../app/router/app_routes.dart';
 import '../../../app/widgets/app_navigation_drawer.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../data/product_repository.dart';
@@ -59,9 +60,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   void _handleDestinationSelected(AppDestination destination) {
-    Navigator.of(context).pop();
-    if (destination == AppDestination.productCatalog) return;
-    Navigator.of(context).pushNamed(destination.route);
+    AppRoutes.navigateFromDrawer(
+      context,
+      destination: destination,
+      currentDestination: AppDestination.productCatalog,
+    );
   }
 
   Future<void> _openForm({Product? product}) async {

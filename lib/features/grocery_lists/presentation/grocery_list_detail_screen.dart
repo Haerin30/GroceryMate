@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/router/app_destination.dart';
+import '../../../app/router/app_routes.dart';
 import '../../../app/widgets/app_navigation_drawer.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../products/data/product_repository.dart';
@@ -282,12 +283,12 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
   }
 
   void _handleDestinationSelected(AppDestination destination) {
-    Navigator.of(context).pop();
-    if (destination == AppDestination.groceryLists) {
-      Navigator.of(context).maybePop();
-      return;
-    }
-    Navigator.of(context).pushNamed(destination.route);
+    AppRoutes.navigateFromDrawer(
+      context,
+      destination: destination,
+      currentDestination: AppDestination.groceryLists,
+      isSubRoute: true,
+    );
   }
 
   static String _dateTime(BuildContext context, DateTime value) {

@@ -25,13 +25,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       widget.controller ?? SettingsController(repository: widget.repository);
 
   void _handleDestinationSelected(AppDestination destination) {
-    Navigator.of(context).pop();
-    if (destination == AppDestination.groceryLists) {
-      Navigator.of(context).pushNamed(AppRoutes.groceryLists);
-      return;
-    }
-    if (destination == AppDestination.settings) return;
-    Navigator.of(context).pushNamed(destination.route);
+    AppRoutes.navigateFromDrawer(
+      context,
+      destination: destination,
+      currentDestination: AppDestination.settings,
+    );
   }
 
   Future<void> _selectTheme(AppThemePreference preference) async {

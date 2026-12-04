@@ -13,6 +13,7 @@ import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/settings/state/settings_controller.dart';
 import '../../features/statistics/presentation/statistics_screen.dart';
 import '../../shared/widgets/coming_soon_view.dart';
+import 'app_destination.dart';
 
 /// Central place for route names.
 abstract final class AppRoutes {
@@ -109,4 +110,28 @@ abstract final class AppRoutes {
   }
 
   static const Map<String, String> _featureTitles = <String, String>{};
+
+  /// Navigates from the shared navigation drawer without stacking top-level
+  /// destinations into a browser-like history.
+  static void navigateFromDrawer(
+    BuildContext context, {
+    required AppDestination destination,
+    required AppDestination currentDestination,
+    bool isSubRoute = false,
+  }) {
+    final NavigatorState navigator = Navigator.of(context);
+    navigator.pop(); // Close the drawer first.
+
+    if (!isSubRoute && destination == currentDestination) {
+      return;
+    }
+    if (destination == AppDestination.groceryLists) {
+      navigator.popUntil((Route<dynamic> route) => route.isFirst);
+      return;
+    }
+    navigator.pushNamedAndRemoveUntil(
+      destination.route,
+      (Route<dynamic> route) => route.isFirst,
+    );
+  }
 }
