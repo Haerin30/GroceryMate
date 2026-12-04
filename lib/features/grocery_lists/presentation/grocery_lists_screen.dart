@@ -159,6 +159,38 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
     _showMessage('List deleted.');
   }
 
+  Future<void> _duplicateList(GroceryList list) async {
+    try {
+      final GroceryList? copy = await _controller.duplicateList(list.id);
+      if (!mounted) return;
+      if (copy == null) {
+        _showMessage('Could not duplicate list.');
+        return;
+      }
+      final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+        context,
+      );
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Duplicated "${list.title}" as "${copy.title}".'),
+            duration: const Duration(seconds: 4),
+            action: SnackBarAction(
+              label: 'Open',
+              onPressed: () {
+                if (!mounted) return;
+                Navigator.of(context)
+                    .pushNamed(AppRoutes.groceryListDetail, arguments: copy.id);
+              },
+            ),
+          ),
+        );
+    } catch (error) {
+      if (mounted) _showMessage('Could not duplicate list: $error');
+    }
+  }
+
   /// Returns `true` only when the repository accepted the new status, so a
   /// failed swipe can animate back instead of leaving a false success message.
   Future<bool> _changeStatus(GroceryList list, GroceryListStatus status) async {
@@ -442,11 +474,13 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
                           return GroceryListCard(
                             key: ValueKey<String>('grocery-list-${list.id}'),
                             groceryList: list,
+                            isDuplicating: _controller.isDuplicating,
                             onTap: () => Navigator.of(context).pushNamed(
                               AppRoutes.groceryListDetail,
                               arguments: list.id,
                             ),
                             onEdit: () => _openForm(list: list),
+                            onDuplicate: () => _duplicateList(list),
                             onDelete: () => _confirmDelete(list),
                             onStatusChanged: (GroceryListStatus status) =>
                                 _changeStatus(list, status),

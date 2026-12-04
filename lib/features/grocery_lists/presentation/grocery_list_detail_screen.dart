@@ -14,11 +14,9 @@ import '../domain/grocery_list.dart';
 import '../domain/grocery_list_item.dart';
 import '../domain/grocery_list_item_input.dart';
 import '../state/grocery_list_controller.dart';
+import 'widgets/add_item_tabbed_sheet.dart';
 import 'widgets/grocery_item_form_sheet.dart';
 import 'widgets/grocery_list_item_row.dart';
-import 'widgets/product_picker_sheet.dart';
-
-enum _AddChoice { catalog, scan, custom }
 
 /// Item checklist for one grocery list.
 ///
@@ -124,60 +122,30 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
 
   static String _money(double value) => '₱${value.toStringAsFixed(2)}';
 
-  Future<void> _showAddChooser() async {
-    final _AddChoice? choice = await showModalBottomSheet<_AddChoice>(
-      context: context,
-      showDragHandle: true,
-      builder: (BuildContext context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            ListTile(
-              key: const Key('add-from-catalog'),
-              leading: const Icon(Icons.inventory_2_outlined),
-              title: const Text('Choose from Product Catalog'),
-              subtitle: const Text('Search active products'),
-              onTap: () => Navigator.of(context).pop(_AddChoice.catalog),
-            ),
-            ListTile(
-              key: const Key('add-by-scan'),
-              leading: const Icon(Icons.barcode_reader),
-              title: const Text('Scan Barcode'),
-              subtitle: const Text('Offline camera scan or manual entry'),
-              onTap: () => Navigator.of(context).pop(_AddChoice.scan),
-            ),
-            ListTile(
-              key: const Key('add-custom-item'),
-              leading: const Icon(Icons.edit_note),
-              title: const Text('Add Quick Custom Item'),
-              subtitle: const Text('No catalog product required'),
-              onTap: () => Navigator.of(context).pop(_AddChoice.custom),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (choice == null) return;
-    switch (choice) {
-      case _AddChoice.catalog:
-        await _openProductPicker();
-      case _AddChoice.scan:
+  Future<void> _openAddItemSheet() async {
+    final AddItemSheetResult? result =
+        await showModalBottomSheet<AddItemSheetResult>(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          useSafeArea: true,
+          builder: (BuildContext context) => AddItemTabbedSheet(
+            listId: widget.listId,
+            productController: _productController,
+            onSubmitCustomItem: (
+              GroceryListItemInput input,
+              ProductInput? catalogProduct,
+            ) => _submitItem(input, catalogProduct),
+          ),
+        );
+    if (!mounted || result == null) return;
+    switch (result) {
+      case AddItemCatalogSelected(:final Product product):
+        if (product.isArchived) return;
+        await _openItemForm(product: product);
+      case AddItemStartScan():
         await _openScanner();
-      case _AddChoice.custom:
-        await _openItemForm();
     }
-  }
-
-  Future<void> _openProductPicker() async {
-    final Product? product = await showModalBottomSheet<Product>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (BuildContext context) =>
-          ProductPickerSheet(controller: _productController),
-    );
-    if (product == null || product.isArchived) return;
-    await _openItemForm(product: product);
   }
 
   Future<void> _openScanner() async {
@@ -592,20 +560,13 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
                   : list?.title ?? 'Grocery List',
             ),
             actions: <Widget>[
-              if (!_isEditMode && !readOnly) ...<Widget>[
+              if (!_isEditMode && !readOnly)
                 IconButton(
                   key: const Key('grocery-scan-button'),
                   icon: const Icon(Icons.barcode_reader),
                   tooltip: 'Scan barcode',
                   onPressed: _openScanner,
                 ),
-                IconButton(
-                  key: const Key('grocery-add-item-button'),
-                  icon: const Icon(Icons.add),
-                  tooltip: 'Add item',
-                  onPressed: _showAddChooser,
-                ),
-              ],
               if (!readOnly)
                 IconButton(
                   key: const Key('grocery-edit-items-button'),
@@ -706,8 +667,77 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
                       readOnly: readOnly,
                       grouped: list.status == GroceryListStatus.completed,
                     ),
+                    const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
                   ],
                 ),
+          bottomNavigationBar: !readOnly && !_isEditMode
+              ? SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                    child: Card(
+                      key: const Key('grocery-add-item-card'),
+                      color: theme.colorScheme.primaryContainer,
+                      elevation: 2,
+                      clipBehavior: Clip.antiAlias,
+                      margin: EdgeInsets.zero,
+                      child: InkWell(
+                        key: const Key('grocery-add-item-button'),
+                        onTap: _openAddItemSheet,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              CircleAvatar(
+                                radius: 18,
+                                backgroundColor: theme.colorScheme.primary,
+                                foregroundColor: theme.colorScheme.onPrimary,
+                                child: const Icon(Icons.add, size: 20),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      'Add Item',
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onPrimaryContainer,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                    Text(
+                                      'Custom item, catalog, or barcode scan',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onPrimaryContainer
+                                                .withValues(alpha: 0.85),
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.keyboard_arrow_up,
+                                color: theme.colorScheme.onPrimaryContainer,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
         );
       },
     );

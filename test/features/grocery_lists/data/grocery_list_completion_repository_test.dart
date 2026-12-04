@@ -278,5 +278,91 @@ void main() {
         expect(copied.unitSnapshot, 'bottle');
       },
     );
+
+    test('duplicates Active and Archived lists into independent unchecked Active lists', () async {
+      final ({AppDatabase database, DriftGroceryListRepository repository})
+      harness = await openHarness(now: () => fixedNow);
+
+      for (final GroceryListStatus status in <GroceryListStatus>[
+        GroceryListStatus.active,
+        GroceryListStatus.archived,
+      ]) {
+        final GroceryList source = await harness.repository.createList(
+          title: 'Source ${status.label}',
+          category: GroceryCategory.personal,
+          budget: 450,
+        );
+        await harness.repository.createItem(
+          GroceryListItemInput(
+            groceryListId: source.id,
+            name: 'Coffee',
+            quantity: 1,
+            unit: ProductUnit.pack,
+            estimatedUnitPrice: 180,
+            isChecked: true,
+          ),
+        );
+        if (status != GroceryListStatus.active) {
+          await harness.repository.setStatus(source.id, status);
+        }
+
+        final GroceryList copy = await harness.repository.duplicateList(
+          source.id,
+        );
+        expect(copy.id, isNot(source.id));
+        expect(copy.status, GroceryListStatus.active);
+        expect(copy.title, 'Source ${status.label} (Copy)');
+        expect(copy.budget, 450);
+
+        final List<GroceryListItem> copiedItems = await harness.repository
+            .getItems(listId: copy.id);
+        expect(copiedItems, hasLength(1));
+        expect(copiedItems.single.isChecked, isFalse);
+        expect(copiedItems.single.name, 'Coffee');
+      }
+    });
+
+    test('duplicates Active and Archived lists into independent unchecked Active lists', () async {
+      final ({AppDatabase database, DriftGroceryListRepository repository})
+      harness = await openHarness(now: () => fixedNow);
+
+      for (final GroceryListStatus status in <GroceryListStatus>[
+        GroceryListStatus.active,
+        GroceryListStatus.archived,
+      ]) {
+        final GroceryList source = await harness.repository.createList(
+          title: 'Source ${status.label}',
+          category: GroceryCategory.personal,
+          budget: 450,
+        );
+        await harness.repository.createItem(
+          GroceryListItemInput(
+            groceryListId: source.id,
+            name: 'Coffee',
+            quantity: 1,
+            unit: ProductUnit.pack,
+            estimatedUnitPrice: 180,
+            isChecked: true,
+          ),
+        );
+        if (status != GroceryListStatus.active) {
+          await harness.repository.setStatus(source.id, status);
+        }
+
+        final GroceryList copy = await harness.repository.duplicateList(
+          source.id,
+        );
+        expect(copy.id, isNot(source.id));
+        expect(copy.status, GroceryListStatus.active);
+        expect(copy.title, 'Source ${status.label} (Copy)');
+        expect(copy.budget, 450);
+
+        final List<GroceryListItem> copiedItems = await harness.repository
+            .getItems(listId: copy.id);
+        expect(copiedItems, hasLength(1));
+        expect(copiedItems.single.isChecked, isFalse);
+        expect(copiedItems.single.name, 'Coffee');
+      }
+    });
   });
 }
