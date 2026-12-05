@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../app/router/app_destination.dart';
 import '../../../app/router/app_routes.dart';
-import '../../../app/widgets/app_navigation_drawer.dart';
 import '../../../core/utils/php_currency_formatter.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../products/data/product_repository.dart';
@@ -17,6 +15,7 @@ import '../domain/grocery_list_input.dart';
 import '../domain/grocery_list_item.dart';
 import '../domain/grocery_list_item_input.dart';
 import '../state/grocery_list_controller.dart';
+import 'shopping_history_screen.dart';
 import 'widgets/add_item_tabbed_sheet.dart';
 import 'widgets/grocery_item_form_sheet.dart';
 import 'widgets/grocery_list_item_row.dart';
@@ -99,21 +98,24 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
     super.dispose();
   }
 
-  void _showMessage(String message, {VoidCallback? onUndo}) {
+  void _showMessage(
+    String message, {
+    VoidCallback? onUndo,
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
     if (!mounted) return;
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
       context,
     );
+    final SnackBarAction? action = onUndo != null
+        ? SnackBarAction(label: 'Undo', onPressed: onUndo)
+        : (actionLabel != null && onAction != null
+              ? SnackBarAction(label: actionLabel, onPressed: onAction)
+              : null);
     messenger
       ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          action: onUndo == null
-              ? null
-              : SnackBarAction(label: 'Undo', onPressed: onUndo),
-        ),
-      );
+      ..showSnackBar(SnackBar(content: Text(message), action: action));
   }
 
   static String _formatQuantity(double value) {
@@ -283,21 +285,34 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
     }
   }
 
-  void _handleDestinationSelected(AppDestination destination) {
-    AppRoutes.navigateFromDrawer(
-      context,
-      destination: destination,
-      currentDestination: AppDestination.groceryLists,
-      isSubRoute: true,
-    );
-  }
-
   static String _dateTime(BuildContext context, DateTime value) {
     final MaterialLocalizations localizations = MaterialLocalizations.of(
       context,
     );
     return '${localizations.formatCompactDate(value)} · '
         '${TimeOfDay.fromDateTime(value).format(context)}';
+  }
+
+  void _openShoppingHistory() {
+    if (!mounted) return;
+    final NavigatorState navigator = Navigator.of(context);
+    if (widget.controller != null) {
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) => ShoppingHistoryScreen(
+            controller: widget.controller,
+            repository: widget.repository,
+            productRepository: widget.productRepository,
+          ),
+        ),
+        (Route<dynamic> route) => route.isFirst,
+      );
+      return;
+    }
+    navigator.pushNamedAndRemoveUntil(
+      AppRoutes.shoppingHistory,
+      (Route<dynamic> route) => route.isFirst,
+    );
   }
 
   Future<void> _finishList(GroceryList list) async {
@@ -326,9 +341,15 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
     try {
       final GroceryList? finished = await _controller.completeList(list.id);
       if (!mounted) return;
-      _showMessage(
-        finished == null ? 'Could not finish this list.' : 'List finished.',
-      );
+      if (finished == null) {
+        _showMessage('Could not finish this list.');
+      } else {
+        _showMessage(
+          'List finished.',
+          actionLabel: 'View History',
+          onAction: _openShoppingHistory,
+        );
+      }
     } catch (error) {
       if (mounted) _showMessage('Could not finish this list: $error');
     }
@@ -710,6 +731,7 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
         final Set<String> archivedProductIds = _controller.archivedProductIds;
         return Scaffold(
           appBar: AppBar(
+            leading: const BackButton(),
             title: Text(
               _isEditMode
                   ? 'Select item to edit'
@@ -731,10 +753,6 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
                   onPressed: _toggleEditMode,
                 ),
             ],
-          ),
-          drawer: AppNavigationDrawer(
-            selectedDestination: AppDestination.groceryLists,
-            onDestinationSelected: _handleDestinationSelected,
           ),
           body: list == null
               ? const EmptyStateView(

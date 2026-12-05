@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grocery_scan/app/app.dart';
 import 'package:grocery_scan/features/grocery_lists/presentation/grocery_list_detail_screen.dart';
 import 'package:grocery_scan/features/grocery_lists/presentation/grocery_lists_screen.dart';
+import 'package:grocery_scan/features/grocery_lists/presentation/shopping_history_screen.dart';
 
 void main() {
   Future<void> openDrawerDestination(WidgetTester tester, String label) async {
@@ -186,6 +187,71 @@ void main() {
 
       await pressSystemBack(tester);
       expect(find.text('Grocery Lists'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'GroceryListDetailScreen uses BackButton with no drawer and View History navigates to Shopping History without stacking',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(const GroceryScanApp());
+      await tester.pumpAndSettle();
+
+      // Open an active list from Home -> BackButton present, no drawer menu.
+      await tester.tap(find.text('Weekly groceries'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GroceryListDetailScreen), findsOneWidget);
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(find.byIcon(Icons.menu), findsNothing);
+      final Scaffold detailScaffold = tester.widget<Scaffold>(
+        find.descendant(
+          of: find.byType(GroceryListDetailScreen),
+          matching: find.byType(Scaffold),
+        ),
+      );
+      expect(detailScaffold.drawer, isNull);
+
+      // Tapping BackButton returns directly to Grocery Lists (drawer preserved on Home).
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(GroceryListDetailScreen), findsNothing);
+      expect(find.text('Grocery Lists'), findsOneWidget);
+      expect(find.byIcon(Icons.menu), findsOneWidget);
+
+      // Open a completed list from Shopping History -> BackButton returns to Shopping History.
+      await openDrawerDestination(tester, 'Shopping History');
+      await tester.tap(find.text('Weekend BBQ'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GroceryListDetailScreen), findsOneWidget);
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(find.byIcon(Icons.menu), findsNothing);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(GroceryListDetailScreen), findsNothing);
+      expect(find.byType(ShoppingHistoryScreen), findsOneWidget);
+
+      // Return to Home, open an active list, finish it, and tap View History.
+      await pressSystemBack(tester);
+      expect(find.text('Grocery Lists'), findsOneWidget);
+
+      await tester.tap(find.text('Weekly groceries'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('finish-grocery-list-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Finish List'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('List finished.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(SnackBarAction, 'View History'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ShoppingHistoryScreen), findsOneWidget);
+      expect(find.text('Shopping History'), findsOneWidget);
+
+      // Single Back from Shopping History returns directly to Home (no stacked detail route).
+      await pressSystemBack(tester);
+      expect(find.text('Grocery Lists'), findsOneWidget);
+      expect(find.byType(GroceryListDetailScreen), findsNothing);
     },
   );
 }
