@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grocery_scan/app/theme/app_theme.dart';
 import 'package:grocery_scan/features/grocery_lists/domain/grocery_category.dart';
 import 'package:grocery_scan/features/grocery_lists/domain/grocery_list.dart';
 import 'package:grocery_scan/features/grocery_lists/domain/grocery_list_item.dart';
@@ -592,4 +593,244 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'disables minus at quantity 1, keeps 48dp vertical touch targets, and uses onError in dark swipe delete',
+    (WidgetTester tester) async {
+      listController.dispose();
+      listController = GroceryListController(
+        initialLists: <GroceryList>[
+          GroceryList(
+            id: listId,
+            title: 'Weekly shop',
+            category: GroceryCategory.weekly,
+            updatedAt: now,
+          ),
+        ],
+        initialItems: <GroceryListItem>[
+          buildItem(
+            'item-milk',
+            name: 'Milk',
+            unit: ProductUnit.bottle,
+            quantity: 1,
+            price: 90,
+            productId: milk.id,
+          ),
+        ],
+        now: () => now,
+      );
+
+      await tester.binding.setSurfaceSize(const Size(420, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          home: GroceryListDetailScreen(
+            listId: listId,
+            controller: listController,
+            productController: productController,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Minus button is disabled at quantity 1 and re-enables after incrementing.
+      final Finder minusFinder = find.byKey(
+        const Key('grocery-item-minus-item-milk'),
+      );
+      final Finder plusFinder = find.byKey(
+        const Key('grocery-item-plus-item-milk'),
+      );
+      final Finder checkFinder = find.byKey(
+        const Key('grocery-item-check-item-milk'),
+      );
+      expect(tester.widget<IconButton>(minusFinder).onPressed, isNull);
+      expect(tester.widget<IconButton>(plusFinder).onPressed, isNotNull);
+
+      // Vertical touch targets meet 48dp minimum on Android.
+      expect(tester.getSize(minusFinder).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(plusFinder).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(checkFinder).height, greaterThanOrEqualTo(48));
+
+      await tester.tap(plusFinder);
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(minusFinder).onPressed, isNotNull);
+
+      // Partial swipe exposes delete background using colorScheme.onError in dark mode.
+      final Finder row = find.byKey(const Key('grocery-item-item-milk'));
+      final TestGesture gesture = await tester.startGesture(
+        tester.getCenter(row),
+      );
+      await gesture.moveBy(const Offset(80, 0));
+      await tester.pump();
+
+      final Icon deleteIcon = tester.widget<Icon>(
+        find.descendant(
+          of: find.byKey(const Key('grocery-item-delete-background-item-milk')),
+          matching: find.byIcon(Icons.delete_outline),
+        ),
+      );
+      expect(deleteIcon.color, AppTheme.dark.colorScheme.onError);
+
+      await gesture.moveBy(const Offset(-80, 0));
+      await gesture.up();
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'edit mode exposes InkWell tap target and non-swipe Delete button with Undo',
+    (WidgetTester tester) async {
+      await pumpApp(
+        tester,
+        items: <GroceryListItem>[
+          buildItem(
+            'item-milk',
+            name: 'Milk',
+            unit: ProductUnit.bottle,
+            quantity: 2,
+            price: 90,
+            productId: milk.id,
+          ),
+        ],
+      );
+
+      await tester.tap(find.byKey(const Key('grocery-edit-items-button')));
+      await tester.pumpAndSettle();
+
+      final Finder editTarget = find.byKey(
+        const Key('grocery-item-edit-target-item-milk'),
+      );
+      expect(editTarget, findsOneWidget);
+      expect(tester.widget<InkWell>(editTarget).onTap, isNotNull);
+
+      await tester.tap(editTarget);
+      await tester.pumpAndSettle();
+
+      final Finder deleteButton = find.byKey(
+        const Key('grocery-item-delete-button'),
+      );
+      expect(deleteButton, findsOneWidget);
+      await tester.ensureVisible(deleteButton);
+      await tester.pumpAndSettle();
+      await tester.tap(deleteButton);
+      await tester.pumpAndSettle();
+
+      expect(listController.itemsForList(listId), isEmpty);
+      expect(find.text('Select item to edit'), findsNothing);
+      expect(find.text('Item removed.'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(listController.itemsForList(listId), hasLength(1));
+      expect(find.text('Milk'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'compact detail header displays checked progress and integer-centavo budget progress bar',
+    (WidgetTester tester) async {
+      listController.dispose();
+      listController = GroceryListController(
+        initialLists: <GroceryList>[
+          GroceryList(
+            id: listId,
+            title: 'Weekly shop',
+            category: GroceryCategory.weekly,
+            budget: 200.00,
+            updatedAt: now,
+          ),
+        ],
+        initialItems: <GroceryListItem>[
+          buildItem(
+            'item-milk',
+            name: 'Milk',
+            unit: ProductUnit.bottle,
+            quantity: 1,
+            price: 90.50,
+            productId: milk.id,
+            isChecked: true,
+          ),
+          buildItem(
+            'item-bread',
+            name: 'Bread',
+            unit: ProductUnit.pack,
+            quantity: 1,
+            price: 50.00,
+            isChecked: false,
+          ),
+        ],
+        now: () => now,
+      );
+
+      await tester.binding.setSurfaceSize(const Size(420, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GroceryListDetailScreen(
+            listId: listId,
+            controller: listController,
+            productController: productController,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const Key('grocery-list-checked-progress')),
+            )
+            .data,
+        '1 / 2 checked',
+      );
+      expect(
+        find.byKey(const Key('grocery-list-budget-progress')),
+        findsOneWidget,
+      );
+      expect(find.text('Budget: ₱200.00'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('grocery-list-budget-status')))
+            .data,
+        'Remaining: ₱59.50',
+      );
+      final LinearProgressIndicator progressBar = tester
+          .widget<LinearProgressIndicator>(
+            find.byKey(const Key('grocery-list-budget-progress-bar')),
+          );
+      expect(progressBar.value, closeTo(14050 / 20000, 0.0001));
+
+      // Checking the second item updates checked progress live to 2 / 2.
+      await tester.tap(find.byKey(const Key('grocery-item-check-item-bread')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const Key('grocery-list-checked-progress')),
+            )
+            .data,
+        '2 / 2 checked',
+      );
+
+      // Increasing milk quantity pushes Estimated Spending over budget (₱231.00 > ₱200.00).
+      await tester.tap(find.byKey(const Key('grocery-item-plus-item-milk')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('grocery-list-budget-status')))
+            .data,
+        'Over by ₱31.00',
+      );
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byKey(const Key('grocery-list-budget-progress-bar')),
+            )
+            .value,
+        1.0,
+      );
+    },
+  );
 }

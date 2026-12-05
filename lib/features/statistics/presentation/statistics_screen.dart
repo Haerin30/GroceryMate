@@ -69,195 +69,198 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
             selectedDestination: AppDestination.statistics,
             onDestinationSelected: _handleDestinationSelected,
           ),
-          body: stats.isEmpty
-              ? const EmptyStateView(
-                  icon: Icons.bar_chart_outlined,
-                  title: 'No statistics yet',
-                  message:
-                      'Finish a grocery list to see your Estimated Spending '
-                      'statistics here.',
-                )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                  children: <Widget>[
-                    _TotalSpendingCard(stats: stats),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: _MetricCard(
-                            icon: Icons.check_circle_outline,
-                            label: 'Completed Trips',
-                            value: '${stats.completedTripsCount}',
-                            valueKey: const Key(
-                              'statistics-completed-trips-count',
+          body: SafeArea(
+            top: false,
+            child: stats.isEmpty
+                ? const EmptyStateView(
+                    icon: Icons.bar_chart_outlined,
+                    title: 'No statistics yet',
+                    message:
+                        'Finish a grocery list to see your Estimated Spending '
+                        'statistics here.',
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                    children: <Widget>[
+                      _TotalSpendingCard(stats: stats),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: _MetricCard(
+                              icon: Icons.check_circle_outline,
+                              label: 'Completed Trips',
+                              value: '${stats.completedTripsCount}',
+                              valueKey: const Key(
+                                'statistics-completed-trips-count',
+                              ),
+                              caption: stats.completedTripsCount == 1
+                                  ? 'completed list'
+                                  : 'completed lists',
                             ),
-                            caption: stats.completedTripsCount == 1
-                                ? 'completed list'
-                                : 'completed lists',
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _MetricCard(
-                            icon: Icons.analytics_outlined,
-                            label: 'Average Estimated Spending',
-                            value: SpendingStatistics.formatCentavos(
-                              stats.averageEstimatedSpendingCentavos,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _MetricCard(
+                              icon: Icons.analytics_outlined,
+                              label: 'Average Estimated Spending',
+                              value: SpendingStatistics.formatCentavos(
+                                stats.averageEstimatedSpendingCentavos,
+                              ),
+                              valueKey: const Key(
+                                'statistics-average-estimated-spending',
+                              ),
+                              caption: 'per completed trip',
                             ),
-                            valueKey: const Key(
-                              'statistics-average-estimated-spending',
-                            ),
-                            caption: 'per completed trip',
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      'Estimated Spending Trend',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    Card(
-                      key: const Key('statistics-bar-graph-card'),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            SegmentedButton<StatisticsTimePeriod>(
-                              key: const Key('statistics-period-selector'),
-                              showSelectedIcon: false,
-                              segments: <ButtonSegment<StatisticsTimePeriod>>[
-                                for (final StatisticsTimePeriod period
-                                    in StatisticsTimePeriod.values)
-                                  ButtonSegment<StatisticsTimePeriod>(
-                                    value: period,
-                                    label: Text(period.label),
-                                  ),
-                              ],
-                              selected: <StatisticsTimePeriod>{
-                                _controller.selectedPeriod,
-                              },
-                              onSelectionChanged:
-                                  (Set<StatisticsTimePeriod> selection) {
-                                    if (selection.isNotEmpty) {
-                                      _controller.setSelectedPeriod(
-                                        selection.first,
-                                      );
-                                    }
-                                  },
-                            ),
-                            const SizedBox(height: 14),
-                            EstimatedSpendingBarChart(
-                              period: _controller.selectedPeriod,
-                              buckets: _controller.barBuckets,
-                              periodTotalCentavos:
-                                  _controller.barPeriodTotalCentavos,
-                            ),
-                          ],
+                      const SizedBox(height: 24),
+                      Text(
+                        'Estimated Spending Trend',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      'Estimated Spending Comparison',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Card(
-                      key: const Key('statistics-pie-chart-card'),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            SegmentedButton<StatisticsPieComparison>(
-                              key: const Key('statistics-pie-selector'),
-                              showSelectedIcon: false,
-                              segments:
-                                  <ButtonSegment<StatisticsPieComparison>>[
-                                    for (final StatisticsPieComparison mode
-                                        in StatisticsPieComparison.values)
-                                      ButtonSegment<StatisticsPieComparison>(
-                                        value: mode,
-                                        label: Text(
-                                          mode.shortLabel,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                  ],
-                              selected: <StatisticsPieComparison>{
-                                _controller.selectedPieComparison,
-                              },
-                              onSelectionChanged:
-                                  (Set<StatisticsPieComparison> selection) {
-                                    if (selection.isNotEmpty) {
-                                      _controller.setSelectedPieComparison(
-                                        selection.first,
-                                      );
-                                    }
-                                  },
-                            ),
-                            const SizedBox(height: 14),
-                            EstimatedSpendingPieChart(
-                              comparison: _controller.selectedPieComparison,
-                              slices: _controller.pieSlices,
-                              totalCentavos: _controller.pieTotalCentavos,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      'Estimated Spending by Category',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Based on completed grocery lists only.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Column(
-                          children: <Widget>[
-                            for (
-                              int index = 0;
-                              index < stats.categoryBreakdown.length;
-                              index++
-                            ) ...<Widget>[
-                              if (index > 0)
-                                const Divider(
-                                  height: 1,
-                                  indent: 16,
-                                  endIndent: 16,
-                                ),
-                              _CategoryBreakdownRow(
-                                entry: stats.categoryBreakdown[index],
-                                totalEstimatedSpendingCentavos:
-                                    stats.totalEstimatedSpendingCentavos,
+                      const SizedBox(height: 10),
+                      Card(
+                        key: const Key('statistics-bar-graph-card'),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              SegmentedButton<StatisticsTimePeriod>(
+                                key: const Key('statistics-period-selector'),
+                                showSelectedIcon: false,
+                                segments: <ButtonSegment<StatisticsTimePeriod>>[
+                                  for (final StatisticsTimePeriod period
+                                      in StatisticsTimePeriod.values)
+                                    ButtonSegment<StatisticsTimePeriod>(
+                                      value: period,
+                                      label: Text(period.label),
+                                    ),
+                                ],
+                                selected: <StatisticsTimePeriod>{
+                                  _controller.selectedPeriod,
+                                },
+                                onSelectionChanged:
+                                    (Set<StatisticsTimePeriod> selection) {
+                                      if (selection.isNotEmpty) {
+                                        _controller.setSelectedPeriod(
+                                          selection.first,
+                                        );
+                                      }
+                                    },
+                              ),
+                              const SizedBox(height: 14),
+                              EstimatedSpendingBarChart(
+                                period: _controller.selectedPeriod,
+                                buckets: _controller.barBuckets,
+                                periodTotalCentavos:
+                                    _controller.barPeriodTotalCentavos,
                               ),
                             ],
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                      const SizedBox(height: 24),
+                      Text(
+                        'Estimated Spending Comparison',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Card(
+                        key: const Key('statistics-pie-chart-card'),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              SegmentedButton<StatisticsPieComparison>(
+                                key: const Key('statistics-pie-selector'),
+                                showSelectedIcon: false,
+                                segments:
+                                    <ButtonSegment<StatisticsPieComparison>>[
+                                      for (final StatisticsPieComparison mode
+                                          in StatisticsPieComparison.values)
+                                        ButtonSegment<StatisticsPieComparison>(
+                                          value: mode,
+                                          label: Text(
+                                            mode.shortLabel,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                    ],
+                                selected: <StatisticsPieComparison>{
+                                  _controller.selectedPieComparison,
+                                },
+                                onSelectionChanged:
+                                    (Set<StatisticsPieComparison> selection) {
+                                      if (selection.isNotEmpty) {
+                                        _controller.setSelectedPieComparison(
+                                          selection.first,
+                                        );
+                                      }
+                                    },
+                              ),
+                              const SizedBox(height: 14),
+                              EstimatedSpendingPieChart(
+                                comparison: _controller.selectedPieComparison,
+                                slices: _controller.pieSlices,
+                                totalCentavos: _controller.pieTotalCentavos,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        'Estimated Spending by Category',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Based on completed grocery lists only.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Column(
+                            children: <Widget>[
+                              for (
+                                int index = 0;
+                                index < stats.categoryBreakdown.length;
+                                index++
+                              ) ...<Widget>[
+                                if (index > 0)
+                                  const Divider(
+                                    height: 1,
+                                    indent: 16,
+                                    endIndent: 16,
+                                  ),
+                                _CategoryBreakdownRow(
+                                  entry: stats.categoryBreakdown[index],
+                                  totalEstimatedSpendingCentavos:
+                                      stats.totalEstimatedSpendingCentavos,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
         );
       },
     );

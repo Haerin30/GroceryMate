@@ -133,8 +133,24 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ? (_showArchived ? 'No archived products' : 'No products yet')
             : 'No products here yet';
         final String emptyMessage = !hasAnyProducts
-            ? 'Tap + to add your first product.'
+            ? (_showArchived
+                  ? 'Archived products you hide from the catalog will appear here.'
+                  : 'Tap + to add your first product.')
             : 'Try another search, category, or sort.';
+        final String emptyActionLabel = !hasAnyProducts
+            ? (_showArchived ? 'View active products' : 'Add product')
+            : 'Reset filters';
+        final VoidCallback emptyAction = !hasAnyProducts
+            ? (_showArchived
+                  ? () => setState(() => _showArchived = false)
+                  : () => _openForm())
+            : () {
+                _searchController.clear();
+                setState(() {
+                  _search = '';
+                  _categoryId = allProductCategoriesFilter;
+                });
+              };
 
         return Scaffold(
           appBar: AppBar(
@@ -288,6 +304,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           : Icons.inventory_2_outlined,
                       title: emptyTitle,
                       message: emptyMessage,
+                      actionKey: const Key('products-empty-action-button'),
+                      actionLabel: emptyActionLabel,
+                      onAction: emptyAction,
                     ),
                   )
                 else

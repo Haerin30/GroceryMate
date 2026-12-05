@@ -239,6 +239,36 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
 
   Widget _categorySection(ThemeData theme) {
     final String compactLabel = _categoryLabel(_categoryId);
+    final bool disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final Duration sectionDuration = disableAnimations
+        ? Duration.zero
+        : _sectionAnimationDuration;
+    final Widget categoryContent = _categoriesExpanded
+        ? KeyedSubtree(
+            key: const ValueKey<String>('categories-expanded'),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
+              child: Wrap(
+                spacing: 6,
+                children: <Widget>[
+                  for (final String id in _categoryIds)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: ChoiceChip(
+                        label: Text(_categoryLabel(id)),
+                        selected: _categoryId == id,
+                        onSelected: (_) => setState(() => _categoryId = id),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          )
+        : const SizedBox(
+            key: ValueKey<String>('categories-collapsed'),
+            width: double.infinity,
+            height: 0,
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -276,7 +306,7 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
                       ),
                     ),
                     AnimatedRotation(
-                      duration: _sectionAnimationDuration,
+                      duration: sectionDuration,
                       curve: Curves.easeInOut,
                       turns: _categoriesExpanded ? 0.5 : 0,
                       child: const Icon(Icons.expand_more),
@@ -288,48 +318,26 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
           ),
         ),
         ClipRect(
-          child: AnimatedSize(
-            duration: _sectionAnimationDuration,
-            curve: Curves.easeInOut,
-            alignment: Alignment.topCenter,
-            child: AnimatedSwitcher(
-              duration: _sectionAnimationDuration,
-              switchInCurve: Curves.easeOut,
-              switchOutCurve: Curves.easeIn,
-              // AnimatedSize owns height. Animating Align.heightFactor here
-              // too makes the two animations fight over the same dimension and
-              // can leave the chips clipped at zero height after a toggle.
-              transitionBuilder: (Widget child, Animation<double> animation) =>
-                  FadeTransition(opacity: animation, child: child),
-              child: _categoriesExpanded
-                  ? KeyedSubtree(
-                      key: const ValueKey<String>('categories-expanded'),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
-                        child: Wrap(
-                          spacing: 6,
-                          children: <Widget>[
-                            for (final String id in _categoryIds)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
-                                child: ChoiceChip(
-                                  label: Text(_categoryLabel(id)),
-                                  selected: _categoryId == id,
-                                  onSelected: (_) =>
-                                      setState(() => _categoryId = id),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : const SizedBox(
-                      key: ValueKey<String>('categories-collapsed'),
-                      width: double.infinity,
-                      height: 0,
-                    ),
-            ),
-          ),
+          child: disableAnimations
+              ? categoryContent
+              : AnimatedSize(
+                  duration: _sectionAnimationDuration,
+                  curve: Curves.easeInOut,
+                  alignment: Alignment.topCenter,
+                  child: AnimatedSwitcher(
+                    duration: _sectionAnimationDuration,
+                    switchInCurve: Curves.easeOut,
+                    switchOutCurve: Curves.easeIn,
+                    // AnimatedSize owns height. Animating Align.heightFactor here
+                    // too makes the two animations fight over the same dimension and
+                    // can leave the chips clipped at zero height after a toggle.
+                    transitionBuilder: (
+                      Widget child,
+                      Animation<double> animation,
+                    ) => FadeTransition(opacity: animation, child: child),
+                    child: categoryContent,
+                  ),
+                ),
         ),
       ],
     );
@@ -566,7 +574,9 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
                       onTap: () => setState(() => _speedDialOpen = false),
                       child: TweenAnimationBuilder<double>(
                         tween: Tween<double>(begin: 0, end: 1),
-                        duration: const Duration(milliseconds: 220),
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : _sectionAnimationDuration,
                         builder:
                             (BuildContext context, double value, Widget? _) {
                               return ColoredBox(

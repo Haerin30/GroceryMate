@@ -244,14 +244,17 @@ void main() {
       expect(find.text('Unpurchased (1)'), findsOneWidget);
 
       // ---------------------------------------------------------------------
-      // 5. Navigate via Navigation Drawer to Shopping History & open the list
+      // 5. Navigate via View History SnackBar action to Shopping History
       // ---------------------------------------------------------------------
-      await tester.tap(find.byTooltip('Open navigation menu'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(
-        find.widgetWithText(NavigationDrawerDestination, 'Shopping History'),
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(find.byTooltip('Open navigation menu'), findsNothing);
+      expect(find.text('List finished.'), findsOneWidget);
+      expect(
+        find.widgetWithText(SnackBarAction, 'View History'),
+        findsOneWidget,
       );
+
+      await tester.tap(find.widgetWithText(SnackBarAction, 'View History'));
       await tester.pumpAndSettle();
 
       expect(find.text('Shopping History'), findsOneWidget);

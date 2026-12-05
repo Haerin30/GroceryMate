@@ -7,11 +7,17 @@ class EmptyStateView extends StatelessWidget {
     required this.icon,
     required this.title,
     this.message,
+    this.actionLabel,
+    this.onAction,
+    this.actionKey,
   });
 
   final IconData icon;
   final String title;
   final String? message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final Key? actionKey;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +44,14 @@ class EmptyStateView extends StatelessWidget {
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
+              ),
+            ],
+            if (actionLabel != null && onAction != null) ...<Widget>[
+              const SizedBox(height: 16),
+              FilledButton.tonal(
+                key: actionKey,
+                onPressed: onAction,
+                child: Text(actionLabel!),
               ),
             ],
           ],

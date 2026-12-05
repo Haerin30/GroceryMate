@@ -164,6 +164,18 @@ void main() {
 
       // Terminology rule: never show "Actual Spending".
       expect(find.textContaining('Actual Spending'), findsNothing);
+
+      // Body uses SafeArea(top: false) for bottom gesture bar clearance.
+      final SafeArea safeArea = tester.widget<SafeArea>(
+        find
+            .descendant(
+              of: find.byType(Scaffold),
+              matching: find.byType(SafeArea),
+            )
+            .first,
+      );
+      expect(safeArea.top, isFalse);
+      expect(safeArea.bottom, isTrue);
     },
   );
 }

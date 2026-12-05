@@ -24,6 +24,7 @@ class GroceryItemFormSheet extends StatefulWidget {
     super.key,
     required this.listId,
     required this.onSubmit,
+    this.onDelete,
     this.item,
     this.product,
     this.initialName,
@@ -33,6 +34,9 @@ class GroceryItemFormSheet extends StatefulWidget {
 
   final String listId;
   final GroceryItemFormSubmit onSubmit;
+
+  /// Optional non-swipe delete action when editing an existing active item.
+  final Future<bool> Function()? onDelete;
   final GroceryListItem? item;
   final Product? product;
   final String? initialName;
@@ -203,6 +207,26 @@ class _GroceryItemFormSheetState extends State<GroceryItemFormSheet> {
     }
   }
 
+  Future<void> _delete() async {
+    final Future<bool> Function()? onDelete = widget.onDelete;
+    if (onDelete == null || _saving) return;
+    setState(() {
+      _formError = null;
+      _saving = true;
+    });
+
+    try {
+      final bool removed = await onDelete();
+      if (removed && mounted) {
+        Navigator.of(context).pop();
+      }
+    } catch (error) {
+      if (mounted) setState(() => _formError = error.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
@@ -240,7 +264,9 @@ class _GroceryItemFormSheetState extends State<GroceryItemFormSheet> {
               const SizedBox(height: 12),
               Text(
                 _formError!,
-                style: TextStyle(color: theme.colorScheme.error),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
               ),
             ],
             if (!widget.embedded) const SizedBox(height: 16),
@@ -344,8 +370,20 @@ class _GroceryItemFormSheetState extends State<GroceryItemFormSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: <Widget>[
+                if (_isEdit && widget.onDelete != null) ...<Widget>[
+                  TextButton.icon(
+                    key: const Key('grocery-item-delete-button'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error,
+                    ),
+                    onPressed: _saving ? null : _delete,
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Delete'),
+                  ),
+                  const Spacer(),
+                ],
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
                   child: const Text('Cancel'),
                 ),
                 const SizedBox(width: 8),

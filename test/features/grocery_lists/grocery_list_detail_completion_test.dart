@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grocery_scan/features/grocery_lists/domain/grocery_list.dart';
 import 'package:grocery_scan/features/grocery_lists/domain/grocery_list_item.dart';
 import 'package:grocery_scan/features/grocery_lists/presentation/grocery_list_detail_screen.dart';
+import 'package:grocery_scan/features/grocery_lists/presentation/shopping_history_screen.dart';
 import 'package:grocery_scan/features/grocery_lists/state/grocery_list_controller.dart';
 import 'package:grocery_scan/features/products/state/product_controller.dart';
 
@@ -174,4 +175,43 @@ void main() {
       GroceryListStatus.active,
     );
   });
+
+  testWidgets(
+    'finishing a list with mixed checked and unchecked items shows View History action that opens Shopping History',
+    (WidgetTester tester) async {
+      await pumpScreen(tester);
+
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(find.byIcon(Icons.menu), findsNothing);
+      final Scaffold detailScaffold = tester.widget<Scaffold>(
+        find.byType(Scaffold),
+      );
+      expect(detailScaffold.drawer, isNull);
+
+      await tester.tap(find.byKey(const Key('finish-grocery-list-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Finish List'));
+      await tester.pumpAndSettle();
+
+      // Preserves both checked and unchecked items cleanly.
+      expect(find.text('Purchased (1)'), findsOneWidget);
+      expect(find.text('Unpurchased (1)'), findsOneWidget);
+      expect(find.text('List finished.'), findsOneWidget);
+      final Finder viewHistoryAction = find.widgetWithText(
+        SnackBarAction,
+        'View History',
+      );
+      expect(viewHistoryAction, findsOneWidget);
+
+      await tester.tap(viewHistoryAction);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ShoppingHistoryScreen), findsOneWidget);
+      expect(find.text('Shopping History'), findsOneWidget);
+      expect(
+        find.byKey(const Key('shopping-history-card-list-1')),
+        findsOneWidget,
+      );
+    },
+  );
 }

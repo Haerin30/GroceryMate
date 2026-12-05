@@ -42,9 +42,11 @@ class SpeedDialFab extends StatefulWidget {
 
 class _SpeedDialFabState extends State<SpeedDialFab>
     with SingleTickerProviderStateMixin {
+  static const Duration _animationDuration = Duration(milliseconds: 220);
+
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 220),
+    duration: _animationDuration,
     value: widget.isOpen ? 1.0 : 0.0,
   );
   late final Animation<double> _expandAnimation = CurvedAnimation(
@@ -54,10 +56,20 @@ class _SpeedDialFabState extends State<SpeedDialFab>
   );
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller.duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : _animationDuration;
+  }
+
+  @override
   void didUpdateWidget(covariant SpeedDialFab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isOpen != oldWidget.isOpen) {
-      if (widget.isOpen) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _controller.value = widget.isOpen ? 1.0 : 0.0;
+      } else if (widget.isOpen) {
         _controller.forward();
       } else {
         _controller.reverse();

@@ -322,4 +322,55 @@ void main() {
     expect(find.text('No products yet'), findsOneWidget);
     expect(find.text('Tap + to add your first product.'), findsOneWidget);
   });
+
+  testWidgets(
+    'shows accurate archived empty state message and actionable CTA buttons',
+    (WidgetTester tester) async {
+      controller.dispose();
+      controller = ProductController(
+        initialProducts: <Product>[
+          Product(
+            id: 'active-1',
+            name: 'Brown Rice',
+            categoryId: ProductCategory.predefined.first.id,
+            categoryName: ProductCategory.predefined.first.name,
+            unit: ProductUnit.kilogram,
+            isArchived: false,
+            createdAt: DateTime(2026, 11, 1),
+            updatedAt: DateTime(2026, 11, 1),
+          ),
+        ],
+      );
+      await pumpApp(tester);
+
+      // Search with no matches shows Reset filters CTA that restores items.
+      await tester.enterText(
+        find.byKey(const Key('product-search-field')),
+        'zzzz-no-match',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No products here yet'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('products-empty-action-button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Brown Rice'), findsOneWidget);
+
+      // Switching to empty Archived view shows archived-specific copy (not Tap +).
+      await tester.tap(find.byTooltip('Show archived products'));
+      await tester.pumpAndSettle();
+      expect(find.text('No archived products'), findsOneWidget);
+      expect(
+        find.text(
+          'Archived products you hide from the catalog will appear here.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Tap + to add your first product.'), findsNothing);
+
+      // Tapping View active products returns to active catalog.
+      await tester.tap(find.byKey(const Key('products-empty-action-button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Product Catalog'), findsOneWidget);
+      expect(find.text('Brown Rice'), findsOneWidget);
+    },
+  );
 }

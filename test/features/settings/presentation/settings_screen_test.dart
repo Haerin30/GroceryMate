@@ -86,6 +86,17 @@ void main() {
       expect(find.text('GroceryMate'), findsOneWidget);
       expect(find.text('Local SQLite Storage'), findsOneWidget);
       expect(find.textContaining('Actual Spending'), findsNothing);
+
+      final SafeArea safeArea = tester.widget<SafeArea>(
+        find
+            .descendant(
+              of: find.byType(Scaffold),
+              matching: find.byType(SafeArea),
+            )
+            .first,
+      );
+      expect(safeArea.top, isFalse);
+      expect(safeArea.bottom, isTrue);
     },
   );
 

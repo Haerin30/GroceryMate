@@ -102,61 +102,70 @@ class _ShoppingHistoryScreenState extends State<ShoppingHistoryScreen> {
             selectedDestination: AppDestination.shoppingHistory,
             onDestinationSelected: _handleDestinationSelected,
           ),
-          body: completed.isEmpty
-              ? const EmptyStateView(
-                  icon: Icons.history,
-                  title: 'No shopping history yet',
-                  message: 'Finish a grocery list to see it here.',
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
-                  itemCount: completed.length,
-                  separatorBuilder: (BuildContext context, int index) =>
-                      const SizedBox(height: 8),
-                  itemBuilder: (BuildContext context, int index) {
-                    final GroceryList list = completed[index];
-                    return Card(
-                      key: Key('shopping-history-card-${list.id}'),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: theme.colorScheme.primaryContainer,
-                          child: Icon(
-                            Icons.check_circle_outline,
-                            color: theme.colorScheme.onPrimaryContainer,
+          body: SafeArea(
+            top: false,
+            child: completed.isEmpty
+                ? const EmptyStateView(
+                    icon: Icons.history,
+                    title: 'No shopping history yet',
+                    message: 'Finish a grocery list to see it here.',
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
+                    itemCount: completed.length,
+                    separatorBuilder: (BuildContext context, int index) =>
+                        const SizedBox(height: 8),
+                    itemBuilder: (BuildContext context, int index) {
+                      final GroceryList list = completed[index];
+                      return Card(
+                        key: Key('shopping-history-card-${list.id}'),
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: theme.colorScheme.primaryContainer,
+                            child: Icon(
+                              Icons.check_circle_outline,
+                              color: theme.colorScheme.onPrimaryContainer,
+                            ),
                           ),
-                        ),
-                        title: Text(
-                          list.title,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text('Completed ${_completedAt(context, list)}'),
-                              Text(
-                                '${list.itemCount} '
-                                '${list.itemCount == 1 ? 'item' : 'items'} · '
-                                'Estimated Spending ₱'
-                                '${list.estimatedTotal.toStringAsFixed(2)}',
-                              ),
-                            ],
+                          title: Text(
+                            list.title,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  'Completed ${_completedAt(context, list)}',
+                                ),
+                                Text(
+                                  '${list.itemCount} '
+                                  '${list.itemCount == 1 ? 'item' : 'items'} · '
+                                  'Estimated Spending ₱'
+                                  '${list.estimatedTotal.toStringAsFixed(2)}',
+                                ),
+                              ],
+                            ),
+                          ),
+                          trailing: IconButton(
+                            key: Key(
+                              'duplicate-history-list-button-${list.id}',
+                            ),
+                            tooltip: 'Create New List from This List',
+                            icon: const Icon(Icons.copy_all),
+                            onPressed: _controller.isDuplicating
+                                ? null
+                                : () => _duplicateList(list),
+                          ),
+                          onTap: () => _openList(list),
                         ),
-                        trailing: IconButton(
-                          key: Key('duplicate-history-list-button-${list.id}'),
-                          tooltip: 'Create New List from This List',
-                          icon: const Icon(Icons.copy_all),
-                          onPressed: _controller.isDuplicating
-                              ? null
-                              : () => _duplicateList(list),
-                        ),
-                        onTap: () => _openList(list),
-                      ),
-                    );
-                  },
-                ),
+                      );
+                    },
+                  ),
+          ),
         );
       },
     );

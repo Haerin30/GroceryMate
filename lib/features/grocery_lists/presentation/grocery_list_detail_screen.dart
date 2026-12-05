@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../app/router/app_destination.dart';
 import '../../../app/router/app_routes.dart';
-import '../../../app/widgets/app_navigation_drawer.dart';
+import '../../../core/utils/php_currency_formatter.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../products/data/product_repository.dart';
 import '../../products/domain/product.dart';
@@ -12,9 +11,11 @@ import '../../scanner/domain/barcode_scan_result.dart';
 import '../../scanner/presentation/barcode_scanner_screen.dart';
 import '../data/grocery_list_repository.dart';
 import '../domain/grocery_list.dart';
+import '../domain/grocery_list_input.dart';
 import '../domain/grocery_list_item.dart';
 import '../domain/grocery_list_item_input.dart';
 import '../state/grocery_list_controller.dart';
+import 'shopping_history_screen.dart';
 import 'widgets/add_item_tabbed_sheet.dart';
 import 'widgets/grocery_item_form_sheet.dart';
 import 'widgets/grocery_list_item_row.dart';
@@ -97,21 +98,24 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
     super.dispose();
   }
 
-  void _showMessage(String message, {VoidCallback? onUndo}) {
+  void _showMessage(
+    String message, {
+    VoidCallback? onUndo,
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
     if (!mounted) return;
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
       context,
     );
+    final SnackBarAction? action = onUndo != null
+        ? SnackBarAction(label: 'Undo', onPressed: onUndo)
+        : (actionLabel != null && onAction != null
+              ? SnackBarAction(label: actionLabel, onPressed: onAction)
+              : null);
     messenger
       ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          action: onUndo == null
-              ? null
-              : SnackBarAction(label: 'Undo', onPressed: onUndo),
-        ),
-      );
+      ..showSnackBar(SnackBar(content: Text(message), action: action));
   }
 
   static String _formatQuantity(double value) {
@@ -120,8 +124,6 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
         .replaceFirst(RegExp(r'0+$'), '')
         .replaceFirst(RegExp(r'\.$'), '');
   }
-
-  static String _money(double value) => '₱${value.toStringAsFixed(2)}';
 
   Future<void> _openAddItemSheet() async {
     final AddItemSheetResult? result =
@@ -195,6 +197,7 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
         productController: _productController,
         onSubmit: (GroceryListItemInput input, ProductInput? catalogProduct) =>
             _submitItem(input, catalogProduct, editing: item),
+        onDelete: item == null ? null : () => _deleteItem(item),
       ),
     );
     if (!mounted) return;
@@ -282,21 +285,34 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
     }
   }
 
-  void _handleDestinationSelected(AppDestination destination) {
-    AppRoutes.navigateFromDrawer(
-      context,
-      destination: destination,
-      currentDestination: AppDestination.groceryLists,
-      isSubRoute: true,
-    );
-  }
-
   static String _dateTime(BuildContext context, DateTime value) {
     final MaterialLocalizations localizations = MaterialLocalizations.of(
       context,
     );
     return '${localizations.formatCompactDate(value)} · '
         '${TimeOfDay.fromDateTime(value).format(context)}';
+  }
+
+  void _openShoppingHistory() {
+    if (!mounted) return;
+    final NavigatorState navigator = Navigator.of(context);
+    if (widget.controller != null) {
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) => ShoppingHistoryScreen(
+            controller: widget.controller,
+            repository: widget.repository,
+            productRepository: widget.productRepository,
+          ),
+        ),
+        (Route<dynamic> route) => route.isFirst,
+      );
+      return;
+    }
+    navigator.pushNamedAndRemoveUntil(
+      AppRoutes.shoppingHistory,
+      (Route<dynamic> route) => route.isFirst,
+    );
   }
 
   Future<void> _finishList(GroceryList list) async {
@@ -325,9 +341,15 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
     try {
       final GroceryList? finished = await _controller.completeList(list.id);
       if (!mounted) return;
-      _showMessage(
-        finished == null ? 'Could not finish this list.' : 'List finished.',
-      );
+      if (finished == null) {
+        _showMessage('Could not finish this list.');
+      } else {
+        _showMessage(
+          'List finished.',
+          actionLabel: 'View History',
+          onAction: _openShoppingHistory,
+        );
+      }
     } catch (error) {
       if (mounted) _showMessage('Could not finish this list: $error');
     }
@@ -359,9 +381,33 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
     }
   }
 
-  Widget _listActions(ThemeData theme, GroceryList list) {
+  Widget _detailHeaderCard(
+    ThemeData theme,
+    GroceryList list,
+    List<GroceryListItem> items,
+  ) {
+    final ColorScheme colors = theme.colorScheme;
     final bool isCompleted = list.status == GroceryListStatus.completed;
     final bool isActive = list.status == GroceryListStatus.active;
+    final int checkedCount = items
+        .where((GroceryListItem item) => item.isChecked)
+        .length;
+    final int totalCount = items.length;
+    final int estimatedCentavos = list.estimatedTotalCentavos;
+    final int? budgetCentavos = GroceryListInput.budgetToCentavos(list.budget);
+    final bool isOverBudget =
+        budgetCentavos != null && estimatedCentavos > budgetCentavos;
+    final int budgetDeltaCentavos = budgetCentavos == null
+        ? 0
+        : (isOverBudget
+              ? estimatedCentavos - budgetCentavos
+              : budgetCentavos - estimatedCentavos);
+    final double budgetProgress = budgetCentavos == null
+        ? 0
+        : (budgetCentavos > 0
+              ? (estimatedCentavos / budgetCentavos).clamp(0.0, 1.0)
+              : (isOverBudget ? 1.0 : 0.0));
+
     final String subtitle = isCompleted
         ? 'Completed ${_dateTime(context, list.completedAt ?? list.updatedAt)}'
         : isActive
@@ -370,39 +416,153 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
 
     return Card(
       key: const Key('grocery-list-progress-section'),
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: <Widget>[
+                          Text(
+                            '${list.itemCount} '
+                            '${list.itemCount == 1 ? 'item' : 'items'}',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            '$checkedCount / $totalCount checked',
+                            key: const Key('grocery-list-checked-progress'),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${list.status.label}'
+                        '${list.category == null ? '' : ' · ${list.category!.name}'}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    Text(
+                      'Estimated Spending',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      PhpCurrencyFormatter.formatCentavos(estimatedCentavos),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: isOverBudget ? colors.error : colors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            if (budgetCentavos != null) ...<Widget>[
+              const SizedBox(height: 10),
+              Column(
+                key: const Key('grocery-list-budget-progress'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          'Budget: '
+                          '${PhpCurrencyFormatter.formatCentavos(budgetCentavos)}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        isOverBudget
+                            ? 'Over by '
+                                  '${PhpCurrencyFormatter.formatCentavos(budgetDeltaCentavos)}'
+                            : 'Remaining: '
+                                  '${PhpCurrencyFormatter.formatCentavos(budgetDeltaCentavos)}',
+                        key: const Key('grocery-list-budget-status'),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: isOverBudget
+                              ? colors.error
+                              : colors.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      key: const Key('grocery-list-budget-progress-bar'),
+                      minHeight: 6,
+                      value: budgetProgress,
+                      color: isOverBudget ? colors.error : colors.primary,
+                      backgroundColor: colors.surfaceContainerHighest,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const Divider(height: 20),
             Row(
               children: <Widget>[
                 Icon(
                   isActive
                       ? Icons.shopping_cart_outlined
                       : Icons.check_circle_outline,
-                  color: isActive ? null : theme.colorScheme.primary,
+                  size: 18,
+                  color: isActive ? colors.onSurfaceVariant : colors.primary,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    isActive ? 'Ready to shop' : 'Shopping complete',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        isActive ? 'Ready to shop' : 'Shopping complete',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Align(
               alignment: Alignment.centerLeft,
               child: FilledButton.icon(
@@ -450,6 +610,7 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
   }
 
   List<Widget> _itemSlivers(
+    ThemeData theme,
     List<GroceryListItem> items,
     Set<String> archivedProductIds, {
     required bool readOnly,
@@ -488,12 +649,13 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
 
     return <Widget>[
       _historyGroupHeader(
+        theme,
         'Purchased',
         purchased.length,
         'history-purchased-section',
       ),
       if (purchased.isEmpty)
-        _historyGroupEmpty('No purchased items.')
+        _historyGroupEmpty(theme, 'No purchased items.')
       else
         SliverList.builder(
           itemCount: purchased.length,
@@ -501,12 +663,13 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
               _itemRow(purchased[index], archivedProductIds, readOnly: true),
         ),
       _historyGroupHeader(
+        theme,
         'Unpurchased',
         unpurchased.length,
         'history-unpurchased-section',
       ),
       if (unpurchased.isEmpty)
-        _historyGroupEmpty('No unpurchased items.')
+        _historyGroupEmpty(theme, 'No unpurchased items.')
       else
         SliverList.builder(
           itemCount: unpurchased.length,
@@ -516,28 +679,41 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
     ];
   }
 
-  Widget _historyGroupHeader(String title, int count, String key) =>
+  Widget _historyGroupHeader(
+    ThemeData theme,
+    String title,
+    int count,
+    String key,
+  ) => SliverToBoxAdapter(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+      child: Row(
+        children: <Widget>[
+          Text(
+            '$title ($count)',
+            key: Key(key),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _historyGroupEmpty(ThemeData theme, String message) =>
       SliverToBoxAdapter(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-          child: Row(
-            children: <Widget>[
-              Text(
-                '$title ($count)',
-                key: Key(key),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ],
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          child: Text(
+            message,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontStyle: FontStyle.italic,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       );
-
-  Widget _historyGroupEmpty(String message) => SliverToBoxAdapter(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      child: Text(message, style: const TextStyle(fontStyle: FontStyle.italic)),
-    ),
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -555,6 +731,7 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
         final Set<String> archivedProductIds = _controller.archivedProductIds;
         return Scaffold(
           appBar: AppBar(
+            leading: const BackButton(),
             title: Text(
               _isEditMode
                   ? 'Select item to edit'
@@ -577,10 +754,6 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
                 ),
             ],
           ),
-          drawer: AppNavigationDrawer(
-            selectedDestination: AppDestination.groceryLists,
-            onDestinationSelected: _handleDestinationSelected,
-          ),
           body: list == null
               ? const EmptyStateView(
                   icon: Icons.error_outline,
@@ -590,50 +763,8 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
               : CustomScrollView(
                   slivers: <Widget>[
                     SliverToBoxAdapter(
-                      child: Card(
-                        margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: <Widget>[
-                                    Text(
-                                      '${list.itemCount} ${list.itemCount == 1 ? 'item' : 'items'}',
-                                      style: theme.textTheme.titleMedium,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '${list.status.label}'
-                                      '${list.category == null ? '' : ' · ${list.category!.name}'}',
-                                      style: theme.textTheme.bodySmall,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: <Widget>[
-                                  Text(
-                                    'Estimated Spending',
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                  Text(
-                                    _money(list.estimatedTotal),
-                                    style: theme.textTheme.titleLarge?.copyWith(
-                                      color: theme.colorScheme.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      child: _detailHeaderCard(theme, list, items),
                     ),
-                    SliverToBoxAdapter(child: _listActions(theme, list)),
                     if (_isEditMode && !readOnly)
                       SliverToBoxAdapter(
                         child: Container(
@@ -663,6 +794,7 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
                         ),
                       ),
                     ..._itemSlivers(
+                      theme,
                       items,
                       archivedProductIds,
                       readOnly: readOnly,

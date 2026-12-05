@@ -91,6 +91,10 @@ class _GroceryListCardState extends State<GroceryListCard>
 
   Future<void> _animateTo(double value) {
     if (!mounted) return Future<void>.value();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _slide.value = value;
+      return Future<void>.value();
+    }
     return _slide
         .animateTo(value, duration: _animationDuration, curve: Curves.easeOut)
         .orCancel;
@@ -176,6 +180,10 @@ class _GroceryListCardState extends State<GroceryListCard>
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme colors = theme.colorScheme;
+    final bool disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final Duration expandDuration = disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
     final GroceryList list = widget.groceryList;
     final String categoryLabel = list.category?.name ?? 'No category';
     final GroceryListSwipeAction rightAction = list.status.swipeAction(
@@ -219,6 +227,50 @@ class _GroceryListCardState extends State<GroceryListCard>
         : 'Updated';
     final String formattedDate = MaterialLocalizations.of(context)
         .formatCompactDate(dateValue);
+
+    final Widget expandedDetails = _isExpanded
+        ? Padding(
+            key: Key('grocery-list-details-${list.id}'),
+            padding: const EdgeInsets.only(top: 10, right: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Divider(height: 1),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    _StatusBadge(status: list.status),
+                    Text(
+                      '$categoryLabel · '
+                      '${list.itemCount} '
+                      '${list.itemCount == 1 ? 'item' : 'items'}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  secondaryFinancialText,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$datePrefix $formattedDate',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          )
+        : const SizedBox.shrink();
 
     return Semantics(
       label:
@@ -372,63 +424,14 @@ class _GroceryListCardState extends State<GroceryListCard>
                           ],
                         ),
                         ClipRect(
-                          child: AnimatedSize(
-                            duration: const Duration(milliseconds: 200),
-                            curve: Curves.easeInOut,
-                            alignment: Alignment.topLeft,
-                            child: _isExpanded
-                                ? Padding(
-                                    key: Key('grocery-list-details-${list.id}'),
-                                    padding: const EdgeInsets.only(
-                                      top: 10,
-                                      right: 10,
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: <Widget>[
-                                        const Divider(height: 1),
-                                        const SizedBox(height: 8),
-                                        Wrap(
-                                          spacing: 8,
-                                          runSpacing: 6,
-                                          crossAxisAlignment:
-                                              WrapCrossAlignment.center,
-                                          children: <Widget>[
-                                            _StatusBadge(status: list.status),
-                                            Text(
-                                              '$categoryLabel · '
-                                              '${list.itemCount} '
-                                              '${list.itemCount == 1 ? 'item' : 'items'}',
-                                              style: theme.textTheme.bodySmall
-                                                  ?.copyWith(
-                                                    color:
-                                                        colors.onSurfaceVariant,
-                                                  ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          secondaryFinancialText,
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                color: colors.onSurfaceVariant,
-                                              ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '$datePrefix $formattedDate',
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                color: colors.onSurfaceVariant,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
+                          child: disableAnimations
+                              ? expandedDetails
+                              : AnimatedSize(
+                                  duration: const Duration(milliseconds: 200),
+                                  curve: Curves.easeInOut,
+                                  alignment: Alignment.topLeft,
+                                  child: expandedDetails,
+                                ),
                         ),
                         Align(
                           alignment: Alignment.centerLeft,
@@ -439,14 +442,13 @@ class _GroceryListCardState extends State<GroceryListCard>
                                 : 'Show details',
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
-                              minWidth: 36,
-                              minHeight: 36,
+                              minWidth: 48,
+                              minHeight: 48,
                             ),
-                            visualDensity: VisualDensity.compact,
                             onPressed: () =>
                                 setState(() => _isExpanded = !_isExpanded),
                             icon: AnimatedRotation(
-                              duration: const Duration(milliseconds: 200),
+                              duration: expandDuration,
                               turns: _isExpanded ? 0.5 : 0,
                               child: Icon(
                                 Icons.expand_more,
