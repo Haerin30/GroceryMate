@@ -4,6 +4,7 @@ import 'package:grocery_scan/app/theme/app_theme.dart';
 import 'package:grocery_scan/features/grocery_lists/domain/grocery_category.dart';
 import 'package:grocery_scan/features/grocery_lists/domain/grocery_list.dart';
 import 'package:grocery_scan/features/grocery_lists/domain/grocery_list_item.dart';
+import 'package:grocery_scan/features/statistics/domain/spending_statistics.dart';
 import 'package:grocery_scan/features/statistics/presentation/statistics_screen.dart';
 import 'package:grocery_scan/features/statistics/state/statistics_controller.dart';
 
@@ -378,6 +379,88 @@ void main() {
       );
 
       expect(find.textContaining('Actual Spending'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'exposes chart Semantics, readable 12sp bar value labels, and SafeArea(top: false)',
+    (WidgetTester tester) async {
+      final StatisticsController controller = StatisticsController(
+        initialLists: <GroceryList>[
+          GroceryList(
+            id: 'done-1',
+            title: 'Weekly market',
+            category: GroceryCategory.weekly,
+            status: GroceryListStatus.completed,
+            completedAt: fixedTime,
+            updatedAt: fixedTime,
+          ),
+        ],
+        initialItems: <GroceryListItem>[
+          GroceryListItem(
+            id: 'i1',
+            groceryListId: 'done-1',
+            name: 'Eggs',
+            quantity: 2,
+            estimatedUnitPrice: 120.00,
+            sortOrder: 1,
+            createdAt: fixedTime,
+            updatedAt: fixedTime,
+          ),
+        ],
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(wrap(StatisticsScreen(controller: controller)));
+      await tester.pumpAndSettle();
+
+      // Body uses SafeArea(top: false) for bottom gesture bar clearance.
+      final SafeArea safeArea = tester.widget<SafeArea>(
+        find
+            .descendant(
+              of: find.byType(Scaffold),
+              matching: find.byType(SafeArea),
+            )
+            .first,
+      );
+      expect(safeArea.top, isFalse);
+      expect(safeArea.bottom, isTrue);
+
+      // Bar chart Semantics summary & 12sp responsive bar value label.
+      final Semantics barSemantics = tester.widget<Semantics>(
+        find.byKey(const Key('statistics-bar-chart-semantics')),
+      );
+      expect(
+        barSemantics.properties.label,
+        contains('Estimated Spending bar chart'),
+      );
+      expect(barSemantics.properties.label, contains('₱240.00'));
+
+      final String activeBucketKey = controller.barBuckets
+          .firstWhere(
+            (SpendingBarBucket bucket) => bucket.estimatedSpendingCentavos > 0,
+          )
+          .key;
+      final Finder barValueFinder = find.byKey(
+        Key('statistics-bar-value-$activeBucketKey'),
+      );
+      expect(barValueFinder, findsOneWidget);
+      expect(tester.widget<Text>(barValueFinder).style?.fontSize, 12);
+
+      // Pie chart Semantics summary & selected legend semantics.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('statistics-pie-chart-semantics')),
+        200,
+      );
+      final Semantics pieSemantics = tester.widget<Semantics>(
+        find.byKey(const Key('statistics-pie-chart-semantics')),
+      );
+      expect(
+        pieSemantics.properties.label,
+        contains('Estimated Spending comparison chart'),
+      );
+      expect(pieSemantics.properties.label, contains('Weekly'));
+      expect(pieSemantics.properties.label, contains('100%'));
     },
   );
 }

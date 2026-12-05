@@ -264,7 +264,9 @@ class _GroceryItemFormSheetState extends State<GroceryItemFormSheet> {
               const SizedBox(height: 12),
               Text(
                 _formError!,
-                style: TextStyle(color: theme.colorScheme.error),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
               ),
             ],
             if (!widget.embedded) const SizedBox(height: 16),

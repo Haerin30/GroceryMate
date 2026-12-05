@@ -727,4 +727,110 @@ void main() {
       expect(find.text('Milk'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'compact detail header displays checked progress and integer-centavo budget progress bar',
+    (WidgetTester tester) async {
+      listController.dispose();
+      listController = GroceryListController(
+        initialLists: <GroceryList>[
+          GroceryList(
+            id: listId,
+            title: 'Weekly shop',
+            category: GroceryCategory.weekly,
+            budget: 200.00,
+            updatedAt: now,
+          ),
+        ],
+        initialItems: <GroceryListItem>[
+          buildItem(
+            'item-milk',
+            name: 'Milk',
+            unit: ProductUnit.bottle,
+            quantity: 1,
+            price: 90.50,
+            productId: milk.id,
+            isChecked: true,
+          ),
+          buildItem(
+            'item-bread',
+            name: 'Bread',
+            unit: ProductUnit.pack,
+            quantity: 1,
+            price: 50.00,
+            isChecked: false,
+          ),
+        ],
+        now: () => now,
+      );
+
+      await tester.binding.setSurfaceSize(const Size(420, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GroceryListDetailScreen(
+            listId: listId,
+            controller: listController,
+            productController: productController,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const Key('grocery-list-checked-progress')),
+            )
+            .data,
+        '1 / 2 checked',
+      );
+      expect(
+        find.byKey(const Key('grocery-list-budget-progress')),
+        findsOneWidget,
+      );
+      expect(find.text('Budget: ₱200.00'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('grocery-list-budget-status')))
+            .data,
+        'Remaining: ₱59.50',
+      );
+      final LinearProgressIndicator progressBar = tester
+          .widget<LinearProgressIndicator>(
+            find.byKey(const Key('grocery-list-budget-progress-bar')),
+          );
+      expect(progressBar.value, closeTo(14050 / 20000, 0.0001));
+
+      // Checking the second item updates checked progress live to 2 / 2.
+      await tester.tap(find.byKey(const Key('grocery-item-check-item-bread')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const Key('grocery-list-checked-progress')),
+            )
+            .data,
+        '2 / 2 checked',
+      );
+
+      // Increasing milk quantity pushes Estimated Spending over budget (₱231.00 > ₱200.00).
+      await tester.tap(find.byKey(const Key('grocery-item-plus-item-milk')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('grocery-list-budget-status')))
+            .data,
+        'Over by ₱31.00',
+      );
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byKey(const Key('grocery-list-budget-progress-bar')),
+            )
+            .value,
+        1.0,
+      );
+    },
+  );
 }

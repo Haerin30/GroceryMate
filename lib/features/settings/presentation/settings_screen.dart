@@ -66,190 +66,195 @@ class _SettingsScreenState extends State<SettingsScreen> {
             selectedDestination: AppDestination.settings,
             onDestinationSelected: _handleDestinationSelected,
           ),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            children: <Widget>[
-              Text(
-                'Appearance',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+          body: SafeArea(
+            top: false,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              children: <Widget>[
+                Text(
+                  'Appearance',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Choose how GroceryMate looks on this device.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
+                const SizedBox(height: 4),
+                Text(
+                  'Choose how GroceryMate looks on this device.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Card(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    for (
-                      int index = 0;
-                      index < AppThemePreference.values.length;
-                      index++
-                    ) ...<Widget>[
-                      if (index > 0)
-                        const Divider(height: 1, indent: 16, endIndent: 16),
-                      _ThemeOptionTile(
-                        preference: AppThemePreference.values[index],
-                        selected: selected == AppThemePreference.values[index],
-                        onTap: () =>
-                            _selectTheme(AppThemePreference.values[index]),
+                const SizedBox(height: 10),
+                Card(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      for (
+                        int index = 0;
+                        index < AppThemePreference.values.length;
+                        index++
+                      ) ...<Widget>[
+                        if (index > 0)
+                          const Divider(height: 1, indent: 16, endIndent: 16),
+                        _ThemeOptionTile(
+                          preference: AppThemePreference.values[index],
+                          selected:
+                              selected == AppThemePreference.values[index],
+                          onTap: () =>
+                              _selectTheme(AppThemePreference.values[index]),
+                        ),
+                      ],
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              'Color Theme',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Low-glare palettes designed for comfortable '
+                              'reading.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: _ColorThemeSwatchCard(
+                                    colorTheme: AppColorTheme.sageGreen,
+                                    selected:
+                                        selectedColorTheme ==
+                                        AppColorTheme.sageGreen,
+                                    onTap: () => _selectColorTheme(
+                                      AppColorTheme.sageGreen,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _ColorThemeSwatchCard(
+                                    colorTheme: AppColorTheme.slateBlue,
+                                    selected:
+                                        selectedColorTheme ==
+                                        AppColorTheme.slateBlue,
+                                    onTap: () => _selectColorTheme(
+                                      AppColorTheme.slateBlue,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: _ColorThemeSwatchCard(
+                                    colorTheme: AppColorTheme.eucalyptusTeal,
+                                    selected:
+                                        selectedColorTheme ==
+                                        AppColorTheme.eucalyptusTeal,
+                                    onTap: () => _selectColorTheme(
+                                      AppColorTheme.eucalyptusTeal,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _ColorThemeSwatchCard(
+                                    colorTheme: AppColorTheme.warmSand,
+                                    selected:
+                                        selectedColorTheme ==
+                                        AppColorTheme.warmSand,
+                                    onTap: () => _selectColorTheme(
+                                      AppColorTheme.warmSand,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ],
-                    const Divider(height: 1, indent: 16, endIndent: 16),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            'Color Theme',
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Low-glare palettes designed for comfortable '
-                            'reading.',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: _ColorThemeSwatchCard(
-                                  colorTheme: AppColorTheme.sageGreen,
-                                  selected:
-                                      selectedColorTheme ==
-                                      AppColorTheme.sageGreen,
-                                  onTap: () => _selectColorTheme(
-                                    AppColorTheme.sageGreen,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _ColorThemeSwatchCard(
-                                  colorTheme: AppColorTheme.slateBlue,
-                                  selected:
-                                      selectedColorTheme ==
-                                      AppColorTheme.slateBlue,
-                                  onTap: () => _selectColorTheme(
-                                    AppColorTheme.slateBlue,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: _ColorThemeSwatchCard(
-                                  colorTheme: AppColorTheme.eucalyptusTeal,
-                                  selected:
-                                      selectedColorTheme ==
-                                      AppColorTheme.eucalyptusTeal,
-                                  onTap: () => _selectColorTheme(
-                                    AppColorTheme.eucalyptusTeal,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _ColorThemeSwatchCard(
-                                  colorTheme: AppColorTheme.warmSand,
-                                  selected:
-                                      selectedColorTheme ==
-                                      AppColorTheme.warmSand,
-                                  onTap: () =>
-                                      _selectColorTheme(AppColorTheme.warmSand),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'Currency & Calculation Rules',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Card(
+                  child: Column(
+                    children: <Widget>[
+                      ListTile(
+                        leading: Icon(Icons.payments_outlined),
+                        title: Text('Currency'),
+                        subtitle: Text('Philippine Peso (PHP / ₱)'),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Currency & Calculation Rules',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Card(
-                child: Column(
-                  children: <Widget>[
-                    ListTile(
-                      leading: Icon(Icons.payments_outlined),
-                      title: Text('Currency'),
-                      subtitle: Text('Philippine Peso (PHP / ₱)'),
-                    ),
-                    Divider(height: 1, indent: 16, endIndent: 16),
-                    ListTile(
-                      leading: Icon(Icons.calculate_outlined),
-                      title: Text('Precision & Tracking'),
-                      subtitle: Text(
-                        'Offline integer-centavo calculations for Estimated '
-                        'Spending and list budgets.',
+                      Divider(height: 1, indent: 16, endIndent: 16),
+                      ListTile(
+                        leading: Icon(Icons.calculate_outlined),
+                        title: Text('Precision & Tracking'),
+                        subtitle: Text(
+                          'Offline integer-centavo calculations for Estimated '
+                          'Spending and list budgets.',
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'About & Local Storage',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+                const SizedBox(height: 24),
+                Text(
+                  'About & Local Storage',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              const Card(
-                child: Column(
-                  children: <Widget>[
-                    ListTile(
-                      leading: Icon(Icons.shopping_cart_outlined),
-                      title: Text(AppConstants.appName),
-                      subtitle: Text(AppConstants.appTagline),
-                    ),
-                    Divider(height: 1, indent: 16, endIndent: 16),
-                    ListTile(
-                      leading: Icon(Icons.storage_outlined),
-                      title: Text('Local SQLite Storage'),
-                      subtitle: Text(
-                        'Offline-first: all grocery lists, product catalog '
-                        'entries, snapshots, and preferences stay on this '
-                        'device with no cloud account required.',
+                const SizedBox(height: 10),
+                const Card(
+                  child: Column(
+                    children: <Widget>[
+                      ListTile(
+                        leading: Icon(Icons.shopping_cart_outlined),
+                        title: Text(AppConstants.appName),
+                        subtitle: Text(AppConstants.appTagline),
                       ),
-                    ),
-                    Divider(height: 1, indent: 16, endIndent: 16),
-                    ListTile(
-                      leading: Icon(Icons.verified_user_outlined),
-                      title: Text('Data Safety'),
-                      subtitle: Text(
-                        'Completed and archived lists remain read-only, and '
-                        'catalog edits never overwrite historical item '
-                        'snapshots.',
+                      Divider(height: 1, indent: 16, endIndent: 16),
+                      ListTile(
+                        leading: Icon(Icons.storage_outlined),
+                        title: Text('Local SQLite Storage'),
+                        subtitle: Text(
+                          'Offline-first: all grocery lists, product catalog '
+                          'entries, snapshots, and preferences stay on this '
+                          'device with no cloud account required.',
+                        ),
                       ),
-                    ),
-                  ],
+                      Divider(height: 1, indent: 16, endIndent: 16),
+                      ListTile(
+                        leading: Icon(Icons.verified_user_outlined),
+                        title: Text('Data Safety'),
+                        subtitle: Text(
+                          'Completed and archived lists remain read-only, and '
+                          'catalog edits never overwrite historical item '
+                          'snapshots.',
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -365,7 +370,8 @@ class _ThemeOptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme colors = theme.colorScheme;
 
     return Semantics(
       selected: selected,
@@ -378,7 +384,7 @@ class _ThemeOptionTile extends StatelessWidget {
         ),
         title: Text(
           preference.label,
-          style: TextStyle(
+          style: theme.textTheme.bodyLarge?.copyWith(
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           ),
         ),

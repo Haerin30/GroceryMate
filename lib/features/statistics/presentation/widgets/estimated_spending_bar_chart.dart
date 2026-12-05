@@ -112,17 +112,23 @@ class EstimatedSpendingBarChart extends StatelessWidget {
             Expanded(
               child: Column(
                 children: <Widget>[
-                  SizedBox(
-                    key: const Key('statistics-bar-chart-canvas'),
-                    height: 160,
-                    width: double.infinity,
-                    child: CustomPaint(
-                      painter: _BarChartPainter(
-                        buckets: buckets,
-                        maxCentavos: maxCentavos,
-                        barColor: colors.primary,
-                        emptyBarColor: colors.surfaceContainerHighest,
-                        gridColor: colors.outlineVariant.withValues(alpha: 0.5),
+                  Semantics(
+                    key: const Key('statistics-bar-chart-semantics'),
+                    label: _buildSemanticsSummary(),
+                    child: SizedBox(
+                      key: const Key('statistics-bar-chart-canvas'),
+                      height: 160,
+                      width: double.infinity,
+                      child: CustomPaint(
+                        painter: _BarChartPainter(
+                          buckets: buckets,
+                          maxCentavos: maxCentavos,
+                          barColor: colors.primary,
+                          emptyBarColor: colors.surfaceContainerHighest,
+                          gridColor: colors.outlineVariant.withValues(
+                            alpha: 0.5,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -132,45 +138,57 @@ class EstimatedSpendingBarChart extends StatelessWidget {
                     children: <Widget>[
                       for (final SpendingBarBucket bucket in buckets)
                         Expanded(
-                          child: Column(
-                            children: <Widget>[
-                              Text(
-                                bucket.label,
-                                key: Key('statistics-bar-label-${bucket.key}'),
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontWeight:
-                                      bucket.estimatedSpendingCentavos > 0
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: bucket.estimatedSpendingCentavos > 0
-                                      ? colors.onSurface
-                                      : colors.onSurfaceVariant,
-                                ),
-                              ),
-                              if (bucket.estimatedSpendingCentavos > 0)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 1),
+                            child: Column(
+                              children: <Widget>[
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
                                   child: Text(
-                                    _formatCompactBarCentavos(
-                                      bucket.estimatedSpendingCentavos,
-                                    ),
+                                    bucket.label,
                                     key: Key(
-                                      'statistics-bar-value-${bucket.key}',
+                                      'statistics-bar-label-${bucket.key}',
                                     ),
                                     textAlign: TextAlign.center,
                                     maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.labelSmall?.copyWith(
-                                      fontSize: 10,
-                                      color: colors.primary,
-                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12,
+                                      fontWeight:
+                                          bucket.estimatedSpendingCentavos > 0
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color:
+                                          bucket.estimatedSpendingCentavos > 0
+                                          ? colors.onSurface
+                                          : colors.onSurfaceVariant,
                                     ),
                                   ),
                                 ),
-                            ],
+                                if (bucket.estimatedSpendingCentavos > 0)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        _formatCompactBarCentavos(
+                                          bucket.estimatedSpendingCentavos,
+                                        ),
+                                        key: Key(
+                                          'statistics-bar-value-${bucket.key}',
+                                        ),
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              fontSize: 12,
+                                              color: colors.primary,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                     ],
@@ -192,6 +210,21 @@ class EstimatedSpendingBarChart extends StatelessWidget {
           ),
       ],
     );
+  }
+
+  String _buildSemanticsSummary() {
+    final String total = SpendingStatistics.formatCentavos(periodTotalCentavos);
+    final List<String> activeBuckets = <String>[
+      for (final SpendingBarBucket bucket in buckets)
+        if (bucket.estimatedSpendingCentavos > 0)
+          '${bucket.label}: '
+              '${SpendingStatistics.formatCentavos(bucket.estimatedSpendingCentavos)}',
+    ];
+    if (activeBuckets.isEmpty) {
+      return '${period.label} Estimated Spending bar chart. Total $total.';
+    }
+    return '${period.label} Estimated Spending bar chart. Total $total. '
+        '${activeBuckets.join(', ')}.';
   }
 
   /// Formats integer centavos into concise whole-peso Y-axis labels without

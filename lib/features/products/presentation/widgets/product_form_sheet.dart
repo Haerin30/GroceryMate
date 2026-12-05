@@ -172,7 +172,9 @@ class _ProductFormSheetState extends State<ProductFormSheet> {
               if (_formError != null) ...<Widget>[
                 Text(
                   _formError!,
-                  style: TextStyle(color: theme.colorScheme.error),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
                 ),
                 const SizedBox(height: 12),
               ],

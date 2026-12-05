@@ -147,5 +147,16 @@ void main() {
     expect(copy.status, GroceryListStatus.active);
     expect(controller.itemsForList(copy.id), hasLength(1));
     expect(controller.itemsForList(copy.id).single.isChecked, isFalse);
+
+    final SafeArea safeArea = tester.widget<SafeArea>(
+      find
+          .descendant(
+            of: find.byType(Scaffold),
+            matching: find.byType(SafeArea),
+          )
+          .first,
+    );
+    expect(safeArea.top, isFalse);
+    expect(safeArea.bottom, isTrue);
   });
 }

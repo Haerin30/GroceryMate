@@ -125,53 +125,59 @@ class _EstimatedSpendingPieChartState extends State<EstimatedSpendingPieChart> {
         ),
         const SizedBox(height: 16),
         Center(
-          child: SizedBox(
-            key: const Key('statistics-pie-chart-canvas'),
-            width: 200,
-            height: 200,
-            child: Stack(
-              alignment: Alignment.center,
-              children: <Widget>[
-                CustomPaint(
-                  size: const Size.square(200),
-                  painter: _PieChartPainter(
-                    slices: widget.slices,
-                    colors: sliceColors,
-                    totalCentavos: widget.totalCentavos,
-                    selectedSliceId: _selectedSliceId,
-                    emptyRingColor: colors.surfaceContainerHighest,
-                    dividerColor: colors.surface,
+          child: Semantics(
+            key: const Key('statistics-pie-chart-semantics'),
+            label: _buildSemanticsSummary(selectedSlice),
+            child: SizedBox(
+              key: const Key('statistics-pie-chart-canvas'),
+              width: 200,
+              height: 200,
+              child: Stack(
+                alignment: Alignment.center,
+                children: <Widget>[
+                  CustomPaint(
+                    size: const Size.square(200),
+                    painter: _PieChartPainter(
+                      slices: widget.slices,
+                      colors: sliceColors,
+                      totalCentavos: widget.totalCentavos,
+                      selectedSliceId: _selectedSliceId,
+                      emptyRingColor: colors.surfaceContainerHighest,
+                      dividerColor: colors.surface,
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 38),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        SpendingStatistics.formatCentavos(centerAmountCentavos),
-                        key: const Key('statistics-pie-total'),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 38),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          SpendingStatistics.formatCentavos(
+                            centerAmountCentavos,
+                          ),
+                          key: const Key('statistics-pie-total'),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        centerCaption,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colors.onSurfaceVariant,
+                        const SizedBox(height: 2),
+                        Text(
+                          centerCaption,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -196,6 +202,25 @@ class _EstimatedSpendingPieChartState extends State<EstimatedSpendingPieChart> {
       ],
     );
   }
+
+  String _buildSemanticsSummary(SpendingPieSlice? selectedSlice) {
+    final String total = SpendingStatistics.formatCentavos(
+      widget.totalCentavos,
+    );
+    final String breakdown = widget.slices
+        .map(
+          (SpendingPieSlice slice) =>
+              '${slice.label}: '
+              '${SpendingStatistics.formatCentavos(slice.estimatedSpendingCentavos)} '
+              '(${slice.sharePercent(widget.totalCentavos)}%)',
+        )
+        .join(', ');
+    final String selectionNote = selectedSlice == null
+        ? ''
+        : ' Selected: ${selectedSlice.label}.';
+    return 'Estimated Spending comparison chart (${widget.comparison.shortLabel}). '
+        'Total $total.$selectionNote $breakdown.';
+  }
 }
 
 class _PieLegendRow extends StatelessWidget {
@@ -219,71 +244,81 @@ class _PieLegendRow extends StatelessWidget {
     final ColorScheme colors = theme.colorScheme;
     final int percent = slice.sharePercent(totalCentavos);
 
-    return InkWell(
-      key: Key('statistics-pie-legend-${slice.id}'),
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected
-              ? colors.secondaryContainer.withValues(alpha: 0.45)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          children: <Widget>[
-            Container(
-              width: 12,
-              height: 12,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    slice.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    ),
-                  ),
-                  if (slice.badge != null)
+    return Semantics(
+      button: true,
+      selected: selected,
+      label:
+          '${slice.label}, '
+          '${SpendingStatistics.formatCentavos(slice.estimatedSpendingCentavos)}, '
+          '$percent%',
+      child: InkWell(
+        key: Key('statistics-pie-legend-${slice.id}'),
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected
+                ? colors.secondaryContainer.withValues(alpha: 0.45)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
                     Text(
-                      slice.badge!,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colors.onSurfaceVariant,
+                      slice.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
                       ),
                     ),
+                    if (slice.badge != null)
+                      Text(
+                        slice.badge!,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  Text(
+                    SpendingStatistics.formatCentavos(
+                      slice.estimatedSpendingCentavos,
+                    ),
+                    key: Key('statistics-pie-legend-amount-${slice.id}'),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    '$percent%',
+                    key: Key('statistics-pie-legend-percent-${slice.id}'),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
                 ],
               ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                Text(
-                  SpendingStatistics.formatCentavos(
-                    slice.estimatedSpendingCentavos,
-                  ),
-                  key: Key('statistics-pie-legend-amount-${slice.id}'),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  '$percent%',
-                  key: Key('statistics-pie-legend-percent-${slice.id}'),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

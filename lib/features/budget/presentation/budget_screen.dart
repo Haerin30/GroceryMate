@@ -103,97 +103,100 @@ class _BudgetScreenState extends State<BudgetScreen> {
             selectedDestination: AppDestination.budget,
             onDestinationSelected: _handleDestinationSelected,
           ),
-          body: overview.isEmpty
-              ? const EmptyStateView(
-                  icon: Icons.account_balance_wallet_outlined,
-                  title: 'No grocery lists to budget yet',
-                  message:
-                      'Create a grocery list and add a budget to track your '
-                      'Estimated Spending here.',
-                )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                  children: <Widget>[
-                    _ActiveBudgetOverviewCard(overview: overview),
-                    const SizedBox(height: 24),
-                    Text(
-                      'Active Lists Budget',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+          body: SafeArea(
+            top: false,
+            child: overview.isEmpty
+                ? const EmptyStateView(
+                    icon: Icons.account_balance_wallet_outlined,
+                    title: 'No grocery lists to budget yet',
+                    message:
+                        'Create a grocery list and add a budget to track your '
+                        'Estimated Spending here.',
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                    children: <Widget>[
+                      _ActiveBudgetOverviewCard(overview: overview),
+                      const SizedBox(height: 24),
+                      Text(
+                        'Active Lists Budget',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Track Estimated Spending and adjust budgets for active '
-                      'lists.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
+                      const SizedBox(height: 4),
+                      Text(
+                        'Track Estimated Spending and adjust budgets for active '
+                        'lists.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    if (overview.activeLists.isEmpty)
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Text(
-                            'No active grocery lists right now.',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: colors.onSurfaceVariant,
+                      const SizedBox(height: 12),
+                      if (overview.activeLists.isEmpty)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Text(
+                              'No active grocery lists right now.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
                             ),
                           ),
-                        ),
-                      )
-                    else
-                      for (
-                        int index = 0;
-                        index < overview.activeLists.length;
-                        index++
-                      ) ...<Widget>[
-                        if (index > 0) const SizedBox(height: 10),
-                        _ActiveListBudgetCard(
-                          summary: overview.activeLists[index],
-                          onTap: () =>
-                              _openList(overview.activeLists[index].list.id),
-                          onEditBudget: () => _openEditBudgetDialog(
-                            overview.activeLists[index],
-                          ),
-                        ),
-                      ],
-                    const SizedBox(height: 24),
-                    Text(
-                      'Completed Lists Summary',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Read-only budget vs. Estimated Spending history.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    if (overview.completedLists.isEmpty)
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Text(
-                            'No completed grocery lists yet. Finish a list to '
-                            'compare its budget against Estimated Spending.',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: colors.onSurfaceVariant,
+                        )
+                      else
+                        for (
+                          int index = 0;
+                          index < overview.activeLists.length;
+                          index++
+                        ) ...<Widget>[
+                          if (index > 0) const SizedBox(height: 10),
+                          _ActiveListBudgetCard(
+                            summary: overview.activeLists[index],
+                            onTap: () =>
+                                _openList(overview.activeLists[index].list.id),
+                            onEditBudget: () => _openEditBudgetDialog(
+                              overview.activeLists[index],
                             ),
                           ),
+                        ],
+                      const SizedBox(height: 24),
+                      Text(
+                        'Completed Lists Summary',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
-                      )
-                    else
-                      _CompletedBudgetSummaryCard(
-                        overview: overview,
-                        onOpenList: _openList,
                       ),
-                  ],
-                ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Read-only budget vs. Estimated Spending history.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      if (overview.completedLists.isEmpty)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Text(
+                              'No completed grocery lists yet. Finish a list to '
+                              'compare its budget against Estimated Spending.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        _CompletedBudgetSummaryCard(
+                          overview: overview,
+                          onOpenList: _openList,
+                        ),
+                    ],
+                  ),
+          ),
         );
       },
     );
@@ -647,7 +650,7 @@ class _CompletedListBudgetTile extends StatelessWidget {
       onTap: onTap,
       title: Text(
         summary.list.title,
-        style: const TextStyle(fontWeight: FontWeight.w600),
+        style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
       ),
       subtitle: Text(
         'Estimated Spending: '

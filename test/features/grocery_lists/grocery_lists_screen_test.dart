@@ -1397,4 +1397,70 @@ void main() {
     expect(size.width, greaterThanOrEqualTo(48));
     expect(size.height, greaterThanOrEqualTo(48));
   });
+
+  testWidgets(
+    'respects MediaQuery disableAnimations for SpeedDialFab, categories, and card expand',
+    (WidgetTester tester) async {
+      controller.dispose();
+      controller = GroceryListController(
+        initialLists: <GroceryList>[
+          GroceryList(
+            id: 'reduced-motion-list',
+            title: 'Weekly run',
+            updatedAt: DateTime(2026, 11, 20, 9),
+          ),
+        ],
+        now: () => DateTime(2026, 11, 20, 9),
+      );
+
+      await tester.binding.setSurfaceSize(const Size(800, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(800, 1200),
+              disableAnimations: true,
+            ),
+            child: GroceryListsScreen(controller: controller),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // SpeedDialFab snaps open immediately on a single pump without animation lag.
+      await tester.tap(find.byKey(const Key('home-speed-dial-fab')));
+      await tester.pump();
+      expect(find.text('Add List'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('home-speed-dial-fab')));
+      await tester.pump();
+      expect(find.text('Add List'), findsNothing);
+
+      // Category section collapses and expands cleanly with disableAnimations=true.
+      await tester.tap(find.byKey(const Key('category-section-toggle')));
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey<String>('categories-collapsed')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('category-section-toggle')));
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey<String>('categories-expanded')),
+        findsOneWidget,
+      );
+
+      // Card expand snaps open immediately with disableAnimations=true.
+      await tester.tap(
+        find.byKey(const Key('grocery-list-expand-reduced-motion-list')),
+      );
+      await tester.pump();
+      expect(
+        find.byKey(const Key('grocery-list-details-reduced-motion-list')),
+        findsOneWidget,
+      );
+    },
+  );
 }
