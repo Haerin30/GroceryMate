@@ -31,6 +31,15 @@ extension AppDestinationX on AppDestination {
     AppDestination.settings => Icons.settings_outlined,
   };
 
+  IconData get selectedIcon => switch (this) {
+    AppDestination.groceryLists => Icons.list_alt,
+    AppDestination.productCatalog => Icons.inventory_2,
+    AppDestination.budget => Icons.account_balance_wallet,
+    AppDestination.statistics => Icons.bar_chart,
+    AppDestination.shoppingHistory => Icons.history,
+    AppDestination.settings => Icons.settings,
+  };
+
   String get route => switch (this) {
     AppDestination.groceryLists => AppRoutes.groceryLists,
     AppDestination.productCatalog => AppRoutes.productCatalog,

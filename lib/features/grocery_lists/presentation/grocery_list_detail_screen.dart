@@ -195,6 +195,7 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
         productController: _productController,
         onSubmit: (GroceryListItemInput input, ProductInput? catalogProduct) =>
             _submitItem(input, catalogProduct, editing: item),
+        onDelete: item == null ? null : () => _deleteItem(item),
       ),
     );
     if (!mounted) return;

@@ -1372,4 +1372,29 @@ void main() {
       );
     }
   });
+
+  testWidgets('list card expand button meets 48x48dp touch target minimum', (
+    WidgetTester tester,
+  ) async {
+    controller.dispose();
+    controller = GroceryListController(
+      initialLists: <GroceryList>[
+        GroceryList(
+          id: 'touch-target-list',
+          title: 'Weekly run',
+          updatedAt: DateTime(2026, 11, 20, 9),
+        ),
+      ],
+      now: () => DateTime(2026, 11, 20, 9),
+    );
+    await pumpApp(tester);
+
+    final Finder expandButton = find.byKey(
+      const Key('grocery-list-expand-touch-target-list'),
+    );
+    expect(expandButton, findsOneWidget);
+    final Size size = tester.getSize(expandButton);
+    expect(size.width, greaterThanOrEqualTo(48));
+    expect(size.height, greaterThanOrEqualTo(48));
+  });
 }

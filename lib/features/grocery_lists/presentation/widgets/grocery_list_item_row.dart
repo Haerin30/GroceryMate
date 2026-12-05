@@ -81,69 +81,81 @@ class GroceryListItemRow extends StatelessWidget {
             child: Row(
               children: <Widget>[
                 SizedBox(
-                  width: 40,
+                  width: 44,
+                  height: 48,
                   child: Checkbox(
                     key: Key('grocery-item-check-${item.id}'),
                     value: item.isChecked,
                     onChanged: actionsEnabled
                         ? (bool? checked) => onToggleChecked(checked ?? false)
                         : null,
-                    visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
                   ),
                 ),
                 const SizedBox(width: 2),
                 Expanded(
-                  child: GestureDetector(
-                    onTap: isEditMode ? onEdit : null,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(
-                          item.name,
-                          key: Key('grocery-item-name-${item.id}'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            decoration: item.isChecked
-                                ? TextDecoration.lineThrough
-                                : null,
-                          ),
+                  child: Semantics(
+                    button: isEditMode,
+                    label: isEditMode ? 'Edit ${item.name}' : null,
+                    child: InkWell(
+                      key: Key('grocery-item-edit-target-${item.id}'),
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: isEditMode ? onEdit : null,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 4,
+                          horizontal: 2,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _unitPriceLabel(item),
-                          key: Key('grocery-item-unit-price-${item.id}'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                        if (isArchived) ...<Widget>[
-                          const SizedBox(height: 2),
-                          Text(
-                            'Archived',
-                            key: Key('grocery-item-archived-${item.id}'),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colors.error,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                        if (item.notes != null && item.notes!.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              item.notes!,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Text(
+                              item.name,
+                              key: Key('grocery-item-name-${item.id}'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                decoration: item.isChecked
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                              ),
                             ),
-                          ),
-                      ],
+                            const SizedBox(height: 2),
+                            Text(
+                              _unitPriceLabel(item),
+                              key: Key('grocery-item-unit-price-${item.id}'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                            if (isArchived) ...<Widget>[
+                              const SizedBox(height: 2),
+                              Text(
+                                'Archived',
+                                key: Key('grocery-item-archived-${item.id}'),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colors.error,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                            if (item.notes != null && item.notes!.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  item.notes!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -155,7 +167,7 @@ class GroceryListItemRow extends StatelessWidget {
                       key: Key('grocery-item-minus-${item.id}'),
                       icon: Icons.remove,
                       tooltip: 'Decrease quantity',
-                      enabled: actionsEnabled,
+                      enabled: actionsEnabled && item.quantity > 1,
                       onPressed: () => onQuantityChanged(-1),
                     ),
                     Container(
@@ -235,8 +247,7 @@ class GroceryListItemRow extends StatelessWidget {
       tooltip: tooltip,
       onPressed: enabled ? onPressed : null,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 36, height: 40),
-      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints.tightFor(width: 40, height: 48),
     );
   }
 
@@ -272,15 +283,16 @@ class _DeleteActionBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
         key: Key('grocery-item-delete-background-$itemId'),
         width: width,
-        color: Theme.of(context).colorScheme.error,
+        color: colors.error,
         alignment: Alignment.centerLeft,
         padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: const Icon(Icons.delete_outline, color: Colors.white, size: 28),
+        child: Icon(Icons.delete_outline, color: colors.onError, size: 28),
       ),
     );
   }

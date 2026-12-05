@@ -30,7 +30,8 @@ class AppNavigationDrawer extends StatelessWidget {
             children: <Widget>[
               CircleAvatar(
                 backgroundColor: colors.primary,
-                child: const Icon(Icons.shopping_cart, color: Colors.white),
+                foregroundColor: colors.onPrimary,
+                child: Icon(Icons.shopping_cart, color: colors.onPrimary),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -59,7 +60,7 @@ class AppNavigationDrawer extends StatelessWidget {
         for (final AppDestination destination in AppDestination.values)
           NavigationDrawerDestination(
             icon: Icon(destination.icon),
-            selectedIcon: Icon(destination.icon),
+            selectedIcon: Icon(destination.selectedIcon),
             label: Text(destination.label),
           ),
       ],

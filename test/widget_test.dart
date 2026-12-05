@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:grocery_scan/app/app.dart';
+import 'package:grocery_scan/app/theme/app_theme.dart';
+import 'package:grocery_scan/features/settings/domain/app_theme_preference.dart';
+import 'package:grocery_scan/features/settings/state/settings_controller.dart';
 
 void main() {
   testWidgets('starts on Grocery Lists with the core controls', (
@@ -174,4 +177,35 @@ void main() {
     expect(find.text('Appearance'), findsOneWidget);
     expect(find.text('Settings is coming soon'), findsNothing);
   });
+
+  testWidgets(
+    'navigation drawer uses dark-mode onPrimary icon contrast and filled selected icons',
+    (WidgetTester tester) async {
+      final SettingsController settings = SettingsController(
+        initialThemePreference: AppThemePreference.dark,
+      );
+      addTearDown(settings.dispose);
+
+      await tester.pumpWidget(GroceryScanApp(settingsController: settings));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+
+      final Icon cartIcon = tester.widget<Icon>(
+        find.descendant(
+          of: find.byType(NavigationDrawer),
+          matching: find.byIcon(Icons.shopping_cart),
+        ),
+      );
+      expect(cartIcon.color, AppTheme.dark.colorScheme.onPrimary);
+
+      final NavigationDrawerDestination homeDestination = tester
+          .widget<NavigationDrawerDestination>(
+            find.widgetWithText(NavigationDrawerDestination, 'Grocery Lists'),
+          );
+      expect((homeDestination.icon as Icon).icon, Icons.list_alt_outlined);
+      expect((homeDestination.selectedIcon as Icon).icon, Icons.list_alt);
+    },
+  );
 }

@@ -439,10 +439,9 @@ class _GroceryListCardState extends State<GroceryListCard>
                                 : 'Show details',
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
-                              minWidth: 36,
-                              minHeight: 36,
+                              minWidth: 48,
+                              minHeight: 48,
                             ),
-                            visualDensity: VisualDensity.compact,
                             onPressed: () =>
                                 setState(() => _isExpanded = !_isExpanded),
                             icon: AnimatedRotation(
