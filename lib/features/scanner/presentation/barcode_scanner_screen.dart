@@ -10,7 +10,7 @@ import '../../products/presentation/widgets/product_form_sheet.dart';
 import '../../products/state/product_controller.dart';
 import '../domain/barcode_scan_result.dart';
 
-enum _LookupAction { add, register, cancel }
+enum _LookupAction { add, register, done, cancel }
 
 class _LookupOutcome {
   const _LookupOutcome(this.action, {this.product});
@@ -30,6 +30,8 @@ class BarcodeScannerScreen extends StatefulWidget {
     this.productRepository,
     this.productController,
     this.enableCamera = true,
+    this.addActionLabel,
+    this.secondaryDismissLabel,
   });
 
   final ProductRepository? productRepository;
@@ -37,6 +39,14 @@ class BarcodeScannerScreen extends StatefulWidget {
 
   /// Allows tests to exercise lookup and manual fallback without a camera.
   final bool enableCamera;
+
+  /// Optional custom label for the primary add action (e.g. `"Add to Weekly"`
+  /// when launched from Home with a single active list).
+  final String? addActionLabel;
+
+  /// Optional secondary action that closes the scanner without adding to a
+  /// list (e.g. `"Catalog only"` when launched from Home).
+  final String? secondaryDismissLabel;
 
   @override
   State<BarcodeScannerScreen> createState() => _BarcodeScannerScreenState();
@@ -120,8 +130,12 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (BuildContext context) =>
-          _BarcodeResultSheet(barcode: barcode, product: product),
+      builder: (BuildContext context) => _BarcodeResultSheet(
+        barcode: barcode,
+        product: product,
+        addActionLabel: widget.addActionLabel,
+        secondaryDismissLabel: widget.secondaryDismissLabel,
+      ),
     );
     if (!mounted) return;
 
@@ -153,6 +167,9 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
         }
       case _LookupAction.register:
         await _openRegistration(barcode);
+        return;
+      case _LookupAction.done:
+        Navigator.of(context).pop();
         return;
       case _LookupAction.cancel:
       case null:
@@ -353,10 +370,17 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
 }
 
 class _BarcodeResultSheet extends StatelessWidget {
-  const _BarcodeResultSheet({required this.barcode, required this.product});
+  const _BarcodeResultSheet({
+    required this.barcode,
+    required this.product,
+    this.addActionLabel,
+    this.secondaryDismissLabel,
+  });
 
   final String barcode;
   final Product? product;
+  final String? addActionLabel;
+  final String? secondaryDismissLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -415,7 +439,7 @@ class _BarcodeResultSheet extends StatelessWidget {
                 onPressed: () => Navigator.of(context)
                     .pop(_LookupOutcome(_LookupAction.add, product: product)),
                 icon: const Icon(Icons.add_shopping_cart),
-                label: const Text('Add to list'),
+                label: Text(addActionLabel ?? 'Add to list'),
               ),
             if (known && archived)
               FilledButton.icon(
@@ -434,6 +458,16 @@ class _BarcodeResultSheet extends StatelessWidget {
                 icon: const Icon(Icons.inventory_2_outlined),
                 label: const Text('Register product'),
               ),
+            if (known && secondaryDismissLabel != null) ...<Widget>[
+              const SizedBox(height: 8),
+              OutlinedButton(
+                key: const Key('barcode-catalog-only-button'),
+                onPressed: () =>
+                    Navigator.of(context)
+                        .pop(const _LookupOutcome(_LookupAction.done)),
+                child: Text(secondaryDismissLabel!),
+              ),
+            ],
             TextButton(
               onPressed: () =>
                   Navigator.of(context)

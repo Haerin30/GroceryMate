@@ -4,15 +4,26 @@ import 'package:flutter/services.dart';
 import '../../../app/router/app_destination.dart';
 import '../../../app/router/app_routes.dart';
 import '../../../app/widgets/app_navigation_drawer.dart';
+import '../../../core/utils/php_currency_formatter.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../products/data/product_repository.dart';
+import '../../products/domain/product.dart';
+import '../../products/domain/product_input.dart';
+import '../../products/state/product_controller.dart';
+import '../../scanner/domain/barcode_scan_result.dart';
+import '../../scanner/presentation/barcode_scanner_screen.dart';
 import '../data/grocery_list_repository.dart';
 import '../domain/grocery_category.dart';
 import '../domain/grocery_list.dart';
+import '../domain/grocery_list_item.dart';
+import '../domain/grocery_list_item_input.dart';
 import '../domain/grocery_list_query.dart';
 import '../state/grocery_list_controller.dart';
+import 'widgets/active_list_picker_sheet.dart';
+import 'widgets/grocery_item_form_sheet.dart';
 import 'widgets/grocery_list_card.dart';
 import 'widgets/grocery_list_form_sheet.dart';
+import 'widgets/quick_calculator_sheet.dart';
 import 'widgets/speed_dial_fab.dart';
 
 /// First screen of the app. It renders repository-backed lists and owns the
@@ -22,7 +33,9 @@ class GroceryListsScreen extends StatefulWidget {
     super.key,
     this.controller,
     this.repository,
+    this.productController,
     this.productRepository,
+    this.enableScannerCamera = true,
     this.now,
   });
 
@@ -32,8 +45,15 @@ class GroceryListsScreen extends StatefulWidget {
   /// Production persistence boundary; ignored when [controller] is supplied.
   final GroceryListRepository? repository;
 
+  /// Optional so tests can inject catalog products for Home barcode scanning.
+  final ProductController? productController;
+
   /// Used to keep archived-product totals fresh across screens.
   final ProductRepository? productRepository;
+
+  /// Camera is enabled in the app; tests can disable it for deterministic scan
+  /// and manual barcode lookup coverage.
+  final bool enableScannerCamera;
 
   /// Optional clock override so tests can verify double-back exit timing.
   final DateTime Function()? now;
@@ -54,6 +74,9 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
         repository: widget.repository,
         productRepository: widget.productRepository,
       );
+  late final ProductController _productController =
+      widget.productController ??
+      ProductController(repository: widget.productRepository);
 
   GroceryListFilter _filter = GroceryListFilter.all;
   String _categoryId = allCategoriesFilter;
@@ -103,7 +126,8 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
       );
   }
 
-  Future<void> _openForm({GroceryList? list}) async {
+  Future<GroceryList?> _openForm({GroceryList? list}) async {
+    GroceryList? created;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -119,7 +143,7 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
               String? newCategoryName,
             }) async {
               if (list == null) {
-                await _controller.addList(
+                created = await _controller.addList(
                   title: title,
                   category: category,
                   budget: budget,
@@ -138,6 +162,196 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
               }
             },
       ),
+    );
+    return created;
+  }
+
+  List<GroceryList> get _activeLists => queryGroceryLists(
+    _controller.lists,
+    status: GroceryListFilter.active,
+    categoryId: allCategoriesFilter,
+    sort: GroceryListSort.recentlyUpdated,
+  );
+
+  static String _formatQuantity(double value) {
+    final String text = value.toStringAsFixed(3);
+    return text
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceFirst(RegExp(r'\.$'), '');
+  }
+
+  void _showOpenListSnackBar(String message, String listId) {
+    if (!mounted) return;
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+      context,
+    );
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(seconds: 4),
+          action: SnackBarAction(
+            label: 'Open',
+            onPressed: () {
+              if (!mounted) return;
+              Navigator.of(context)
+                  .pushNamed(AppRoutes.groceryListDetail, arguments: listId);
+            },
+          ),
+        ),
+      );
+  }
+
+  /// Resolves an Active target list using the shared 0 / 1 / 2+ Active list
+  /// flow. Completed and Archived lists are strictly excluded.
+  Future<GroceryList?> _resolveTargetActiveList({
+    required String title,
+    String? subtitle,
+    String? secondaryActionLabel,
+    void Function()? onSecondaryAction,
+  }) async {
+    final List<GroceryList> activeLists = _activeLists;
+    if (activeLists.length == 1) {
+      return activeLists.single;
+    }
+
+    final ActiveListPickResult? pick =
+        await showModalBottomSheet<ActiveListPickResult>(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (BuildContext context) => ActiveListPickerSheet(
+            activeLists: activeLists,
+            title: title,
+            subtitle: subtitle,
+            secondaryActionLabel: secondaryActionLabel,
+          ),
+        );
+    if (!mounted || pick == null) return null;
+
+    return switch (pick) {
+      ActiveListSelected(:final GroceryList list) => list,
+      CreateNewActiveListRequested() => await _openForm(),
+      KeepInCatalogOnly() => () {
+        onSecondaryAction?.call();
+        return null;
+      }(),
+    };
+  }
+
+  Future<void> _openItemFormForList(
+    GroceryList targetList, {
+    Product? product,
+    int? initialEstimatedPriceCentavos,
+  }) async {
+    bool added = false;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (BuildContext context) => GroceryItemFormSheet(
+        listId: targetList.id,
+        product: product,
+        initialEstimatedPriceCentavos: initialEstimatedPriceCentavos,
+        productController: _productController,
+        onSubmit:
+            (GroceryListItemInput input, ProductInput? catalogProduct) async {
+              GroceryListItemInput finalInput = input;
+              if (catalogProduct != null) {
+                final Product created = await _productController.createProduct(
+                  catalogProduct,
+                );
+                finalInput = GroceryListItemInput.fromProduct(
+                  created,
+                  groceryListId: input.groceryListId,
+                  quantity: input.quantity,
+                  unit: input.unit,
+                  estimatedUnitPrice: input.estimatedUnitPrice,
+                  notes: input.notes,
+                );
+              }
+              await _controller.addItem(finalInput);
+              added = true;
+            },
+      ),
+    );
+    if (added && mounted) {
+      _showOpenListSnackBar('Added to "${targetList.title}".', targetList.id);
+    }
+  }
+
+  Future<void> _openHomeBarcodeScan() async {
+    final List<GroceryList> initialActive = _activeLists;
+    final String addLabel = initialActive.length == 1
+        ? 'Add to ${initialActive.single.title}'
+        : 'Add to list';
+
+    final BarcodeScanResult? result = await Navigator.of(context)
+        .push<BarcodeScanResult>(
+          MaterialPageRoute<BarcodeScanResult>(
+            builder: (_) => BarcodeScannerScreen(
+              productController: _productController,
+              enableCamera: widget.enableScannerCamera,
+              addActionLabel: addLabel,
+              secondaryDismissLabel: 'Catalog only',
+            ),
+          ),
+        );
+    final Product? product = result?.product;
+    if (!mounted || product == null) return;
+    if (product.isArchived) {
+      _showMessage('Restore this product before adding it.');
+      return;
+    }
+
+    final GroceryList? targetList = await _resolveTargetActiveList(
+      title: 'Add to grocery list',
+      subtitle: product.name,
+      secondaryActionLabel: 'Keep in Catalog only',
+      onSecondaryAction: () =>
+          _showMessage('${product.name} kept in Product Catalog.'),
+    );
+    if (!mounted || targetList == null) return;
+
+    try {
+      final GroceryListItem? existing = await _controller
+          .incrementProductItemQuantity(targetList.id, product.id);
+      if (existing != null) {
+        _showOpenListSnackBar(
+          'Quantity updated: ${existing.name} '
+          '×${_formatQuantity(existing.quantity)} in "${targetList.title}".',
+          targetList.id,
+        );
+        return;
+      }
+    } catch (error) {
+      _showMessage('Could not update item quantity: $error');
+      return;
+    }
+
+    await _openItemFormForList(targetList, product: product);
+  }
+
+  Future<void> _openQuickCalculator() async {
+    final int? centavos = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (BuildContext context) => const QuickCalculatorSheet(),
+    );
+    if (!mounted || centavos == null || centavos <= 0) return;
+
+    final GroceryList? targetList = await _resolveTargetActiveList(
+      title: 'Add item to grocery list',
+      subtitle:
+          'Estimated unit price: ${PhpCurrencyFormatter.formatCentavos(centavos)}',
+    );
+    if (!mounted || targetList == null) return;
+
+    await _openItemFormForList(
+      targetList,
+      initialEstimatedPriceCentavos: centavos,
     );
   }
 
@@ -400,12 +614,6 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
       );
   }
 
-  void _showComingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$feature is coming soon.')));
-  }
-
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -607,15 +815,14 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
                   heroTag: 'home-fab-barcode-scan',
                   label: 'Barcode Scan',
                   icon: Icons.barcode_reader,
-                  onPressed: () =>
-                      _showMessage('Open a grocery list to scan an item.'),
+                  onPressed: _openHomeBarcodeScan,
                 ),
                 SpeedDialAction(
                   key: const Key('speed-dial-action-quick-calculate'),
                   heroTag: 'home-fab-quick-calculate',
                   label: 'Quick Calculate',
                   icon: Icons.calculate,
-                  onPressed: () => _showComingSoon(context, 'Calculator'),
+                  onPressed: _openQuickCalculator,
                 ),
               ],
             ),
@@ -629,6 +836,9 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
   void dispose() {
     if (widget.controller == null) {
       _controller.dispose();
+    }
+    if (widget.productController == null) {
+      _productController.dispose();
     }
     super.dispose();
   }
