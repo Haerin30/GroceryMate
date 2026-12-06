@@ -41,6 +41,7 @@ class GroceryListItemRow extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme colors = theme.colorScheme;
     final bool actionsEnabled = !isEditMode && !readOnly;
+    final bool canEdit = !readOnly;
 
     return Semantics(
       label:
@@ -95,12 +96,12 @@ class GroceryListItemRow extends StatelessWidget {
                 const SizedBox(width: 2),
                 Expanded(
                   child: Semantics(
-                    button: isEditMode,
-                    label: isEditMode ? 'Edit ${item.name}' : null,
+                    button: canEdit,
+                    label: canEdit ? 'Edit ${item.name}' : null,
                     child: InkWell(
                       key: Key('grocery-item-edit-target-${item.id}'),
                       borderRadius: BorderRadius.circular(8),
-                      onTap: isEditMode ? onEdit : null,
+                      onTap: canEdit ? onEdit : null,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           vertical: 4,

@@ -6,7 +6,9 @@ import 'package:grocery_scan/features/grocery_lists/domain/grocery_list.dart';
 import 'package:grocery_scan/features/grocery_lists/domain/grocery_list_item.dart';
 import 'package:grocery_scan/features/grocery_lists/presentation/grocery_lists_screen.dart';
 import 'package:grocery_scan/features/grocery_lists/presentation/widgets/grocery_list_card.dart';
+import 'package:grocery_scan/features/grocery_lists/presentation/widgets/quick_calculator_sheet.dart';
 import 'package:grocery_scan/features/grocery_lists/state/grocery_list_controller.dart';
+import 'package:grocery_scan/features/scanner/presentation/barcode_scanner_screen.dart';
 
 /// Records status writes and can simulate a repository failure without pulling
 /// Drift into every widget test.
@@ -39,8 +41,12 @@ void main() {
     );
   });
 
-  Widget buildApp() =>
-      MaterialApp(home: GroceryListsScreen(controller: controller));
+  Widget buildApp() => MaterialApp(
+    home: GroceryListsScreen(
+      controller: controller,
+      enableScannerCamera: false,
+    ),
+  );
 
   Future<void> pumpApp(
     WidgetTester tester, {
@@ -1035,7 +1041,7 @@ void main() {
       (WidgetTester tester) async {
         await pumpApp(tester, size: const Size(400, 900));
 
-        // 1. Barcode Scan
+        // 1. Barcode Scan opens BarcodeScannerScreen cleanly.
         await tester.tap(find.byKey(const Key('home-speed-dial-fab')));
         await tester.pumpAndSettle();
         await tester.tap(
@@ -1043,13 +1049,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.byType(BarcodeScannerScreen), findsOneWidget);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
         expect(find.text('Barcode Scan'), findsNothing);
-        expect(
-          find.text('Open a grocery list to scan an item.'),
-          findsOneWidget,
-        );
 
-        // 2. Quick Calculate
+        // 2. Quick Calculate opens QuickCalculatorSheet cleanly.
         await tester.tap(find.byKey(const Key('home-speed-dial-fab')));
         await tester.pumpAndSettle();
         await tester.tap(
@@ -1057,10 +1062,13 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.byType(QuickCalculatorSheet), findsOneWidget);
+        expect(find.text('Quick Calculate (PHP)'), findsOneWidget);
+        await tester.tap(find.byTooltip('Close calculator'));
+        await tester.pumpAndSettle();
         expect(find.text('Quick Calculate'), findsNothing);
-        expect(find.text('Calculator is coming soon.'), findsOneWidget);
 
-        // 3. Add List
+        // 3. Add List opens New grocery list sheet.
         await tester.tap(find.byKey(const Key('home-speed-dial-fab')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('speed-dial-action-add-list')));

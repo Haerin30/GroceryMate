@@ -833,4 +833,56 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'direct 1-tap on active item center opens Edit without triggering from checkbox or quantity controls, and stays disabled on completed lists',
+    (WidgetTester tester) async {
+      await pumpApp(
+        tester,
+        items: <GroceryListItem>[
+          buildItem(
+            'item-milk',
+            name: 'Milk',
+            unit: ProductUnit.bottle,
+            quantity: 2,
+            price: 90,
+            productId: milk.id,
+          ),
+        ],
+      );
+
+      // Tapping Checkbox or + stays isolated and does not open Edit sheet.
+      await tester.tap(find.byKey(const Key('grocery-item-check-item-milk')));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit item'), findsNothing);
+      expect(listController.itemsForList(listId).single.isChecked, isTrue);
+
+      await tester.tap(find.byKey(const Key('grocery-item-plus-item-milk')));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit item'), findsNothing);
+      expect(listController.itemsForList(listId).single.quantity, 3);
+
+      // Direct 1-tap on item center text area opens Edit item without Edit mode.
+      await tester.tap(
+        find.byKey(const Key('grocery-item-edit-target-item-milk')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Edit item'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('grocery-item-name-field')),
+        'Fresh Milk',
+      );
+      await saveForm(tester);
+      expect(listController.itemsForList(listId).single.name, 'Fresh Milk');
+
+      // Completed list stays strictly read-only: 1-tap does not open Edit item.
+      await listController.completeList(listId);
+      await tester.pumpAndSettle();
+      final InkWell completedTarget = tester.widget<InkWell>(
+        find.byKey(const Key('grocery-item-edit-target-item-milk')),
+      );
+      expect(completedTarget.onTap, isNull);
+    },
+  );
 }

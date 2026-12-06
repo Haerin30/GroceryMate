@@ -28,6 +28,7 @@ class GroceryItemFormSheet extends StatefulWidget {
     this.item,
     this.product,
     this.initialName,
+    this.initialEstimatedPriceCentavos,
     this.productController,
     this.embedded = false,
   });
@@ -40,6 +41,10 @@ class GroceryItemFormSheet extends StatefulWidget {
   final GroceryListItem? item;
   final Product? product;
   final String? initialName;
+
+  /// Optional prefilled unit price in integer PHP centavos (e.g. from Quick
+  /// Calculate) when creating a new item.
+  final int? initialEstimatedPriceCentavos;
   final ProductController? productController;
 
   /// True when rendered inside [AddItemTabbedSheet], which already owns the
@@ -78,9 +83,9 @@ class _GroceryItemFormSheetState extends State<GroceryItemFormSheet> {
     _quantityController = TextEditingController(
       text: item == null ? '1' : _formatNumber(item.quantity),
     );
-    final int? priceCentavos = GroceryListItemMoney.priceToCentavos(
-      item?.estimatedUnitPrice,
-    );
+    final int? priceCentavos =
+        GroceryListItemMoney.priceToCentavos(item?.estimatedUnitPrice) ??
+        widget.initialEstimatedPriceCentavos;
     _priceController = TextEditingController(
       text: priceCentavos == null
           ? ''
