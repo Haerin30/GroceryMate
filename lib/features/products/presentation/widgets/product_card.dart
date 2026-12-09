@@ -28,20 +28,49 @@ class ProductCard extends StatelessWidget {
     ].join(' • ');
 
     return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
       child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: product.isArchived
-              ? colors.surfaceContainerHighest
-              : colors.primaryContainer,
+        contentPadding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+        leading: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: product.isArchived
+                ? colors.surfaceContainerHighest
+                : colors.surfaceContainerLowest,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: colors.outlineVariant.withValues(alpha: 0.75),
+            ),
+          ),
           child: Icon(
-            product.isArchived ? Icons.archive_outlined : Icons.inventory_2,
+            product.isArchived
+                ? Icons.archive_outlined
+                : Icons.inventory_2_outlined,
+            size: 20,
             color: product.isArchived
                 ? colors.onSurfaceVariant
-                : colors.onPrimaryContainer,
+                : colors.onSurface,
           ),
         ),
-        title: Text(product.name, overflow: TextOverflow.ellipsis),
-        subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+        title: Text(
+          product.name,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(
+            subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ),
         trailing: PopupMenuButton<_ProductMenuAction>(
           tooltip: 'Product options',
           onSelected: (_ProductMenuAction action) {

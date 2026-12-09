@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app/router/app_destination.dart';
 import '../../../app/router/app_routes.dart';
+import '../../../app/theme/app_theme.dart';
 import '../../../app/widgets/app_navigation_drawer.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../grocery_lists/data/grocery_list_repository.dart';
@@ -64,7 +65,28 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         final SpendingStatistics stats = _controller.statistics;
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Statistics')),
+          appBar: AppBar(
+            leadingWidth: 64,
+            leading: Builder(
+              builder: (BuildContext context) => Center(
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerLow,
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.menu, size: 20),
+                    tooltip: 'Open navigation menu',
+                    onPressed: () => Scaffold.of(context).openDrawer(),
+                  ),
+                ),
+              ),
+            ),
+            title: const Text('Statistics'),
+          ),
           drawer: AppNavigationDrawer(
             selectedDestination: AppDestination.statistics,
             onDestinationSelected: _handleDestinationSelected,
@@ -275,10 +297,22 @@ class _TotalSpendingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme colors = theme.colorScheme;
+    final Color heroBg = AppTheme.heroSurface(theme);
 
-    return Card(
-      color: colors.primaryContainer,
+    return Container(
+      decoration: BoxDecoration(
+        color: heroBg,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: theme.brightness == Brightness.light ? 0.14 : 0.35,
+            ),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -286,9 +320,9 @@ class _TotalSpendingCard extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Icon(
+                const Icon(
                   Icons.payments_outlined,
-                  color: colors.onPrimaryContainer,
+                  color: Colors.white,
                   size: 20,
                 ),
                 const SizedBox(width: 8),
@@ -296,7 +330,7 @@ class _TotalSpendingCard extends StatelessWidget {
                   child: Text(
                     'Total Estimated Spending',
                     style: theme.textTheme.titleSmall?.copyWith(
-                      color: colors.onPrimaryContainer,
+                      color: Colors.white.withValues(alpha: 0.8),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -310,8 +344,9 @@ class _TotalSpendingCard extends StatelessWidget {
               ),
               key: const Key('statistics-total-estimated-spending'),
               style: theme.textTheme.headlineMedium?.copyWith(
-                color: colors.onPrimaryContainer,
-                fontWeight: FontWeight.w700,
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
               ),
             ),
             const SizedBox(height: 4),
@@ -319,7 +354,7 @@ class _TotalSpendingCard extends StatelessWidget {
               'Across ${stats.completedTripsCount} completed '
               '${stats.completedTripsCount == 1 ? 'shopping trip' : 'shopping trips'}',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onPrimaryContainer.withValues(alpha: 0.85),
+                color: Colors.white.withValues(alpha: 0.7),
               ),
             ),
           ],

@@ -73,10 +73,16 @@ class GroceryListItemRow extends StatelessWidget {
         onDismissed: (DismissDirection direction) {},
         child: Card(
           key: ValueKey<String>('grocery-item-card-${item.id}'),
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           color: isEditMode
-              ? colors.primaryContainer.withValues(alpha: 0.35)
-              : null,
+              ? colors.primaryContainer.withValues(alpha: 0.45)
+              : colors.surfaceContainerLowest,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: colors.outlineVariant.withValues(alpha: 0.85),
+            ),
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             child: Row(
@@ -87,6 +93,9 @@ class GroceryListItemRow extends StatelessWidget {
                   child: Checkbox(
                     key: Key('grocery-item-check-${item.id}'),
                     value: item.isChecked,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                     onChanged: actionsEnabled
                         ? (bool? checked) => onToggleChecked(checked ?? false)
                         : null,
@@ -173,17 +182,23 @@ class GroceryListItemRow extends StatelessWidget {
                     ),
                     Container(
                       key: Key('grocery-item-quantity-${item.id}'),
-                      constraints: const BoxConstraints(minWidth: 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 30,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: colors.primaryContainer,
-                        borderRadius: BorderRadius.circular(8),
+                        color: colors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: colors.outlineVariant.withValues(alpha: 0.8),
+                        ),
                       ),
                       child: Text(
                         _formatQuantity(item.quantity),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: colors.onPrimaryContainer,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: colors.onSurface,
                           fontWeight: FontWeight.w700,
                         ),
                       ),

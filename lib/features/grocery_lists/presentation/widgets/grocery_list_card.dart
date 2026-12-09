@@ -231,43 +231,46 @@ class _GroceryListCardState extends State<GroceryListCard>
     final Widget expandedDetails = _isExpanded
         ? Padding(
             key: Key('grocery-list-details-${list.id}'),
-            padding: const EdgeInsets.only(top: 10, right: 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const Divider(height: 1),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: <Widget>[
-                    _StatusBadge(status: list.status),
-                    Text(
-                      '$categoryLabel · '
-                      '${list.itemCount} '
-                      '${list.itemCount == 1 ? 'item' : 'items'}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+            padding: const EdgeInsets.only(top: 12, right: 12),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: colors.outlineVariant.withValues(alpha: 0.7),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    '$categoryLabel · '
+                    '${list.itemCount} '
+                    '${list.itemCount == 1 ? 'item' : 'items'}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  secondaryFinancialText,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '$datePrefix $formattedDate',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
+                  const SizedBox(height: 6),
+                  Text(
+                    secondaryFinancialText,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurface,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 2),
+                  Text(
+                    '$datePrefix $formattedDate',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
           )
         : const SizedBox.shrink();
@@ -319,13 +322,14 @@ class _GroceryListCardState extends State<GroceryListCard>
           },
           child: Card(
             key: ValueKey<String>('grocery-list-card-${list.id}'),
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: widget.onTap,
               child: Stack(
                 children: <Widget>[
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 4, 4),
+                    padding: const EdgeInsets.fromLTRB(20, 14, 6, 4),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
@@ -342,9 +346,12 @@ class _GroceryListCardState extends State<GroceryListCard>
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: -0.2,
+                                        ),
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: 6),
                                   Text(
                                     primaryFinancialText,
                                     key: Key(
@@ -357,6 +364,10 @@ class _GroceryListCardState extends State<GroceryListCard>
                                   ),
                                 ],
                               ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: _StatusBadge(status: list.status),
                             ),
                             PopupMenuButton<_CardAction>(
                               tooltip: 'List options',
@@ -586,35 +597,32 @@ class _StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final (Color background, Color foreground) = switch (status) {
       GroceryListStatus.active => (
-        colors.primaryContainer,
-        colors.onPrimaryContainer,
+        isDark ? const Color(0xFF1A3A28) : const Color(0xFFE7F6EC),
+        isDark ? const Color(0xFF86EFAC) : const Color(0xFF15803D),
       ),
       GroceryListStatus.completed => (
-        colors.secondaryContainer,
-        colors.onSecondaryContainer,
+        isDark ? const Color(0xFF1E3252) : const Color(0xFFE3EFFD),
+        isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8),
       ),
       GroceryListStatus.archived => (
-        colors.errorContainer,
-        colors.onErrorContainer,
+        isDark ? const Color(0xFF472026) : const Color(0xFFFDE8E8),
+        isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C),
       ),
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         status.label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: foreground,
-        ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(fontWeight: FontWeight.w600, color: foreground),
       ),
     );
   }

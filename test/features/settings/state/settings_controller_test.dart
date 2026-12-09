@@ -77,7 +77,7 @@ void main() {
     },
   );
 
-  test('defaults to sageGreen color theme and persists changes across database reopen', () async {
+  test('defaults to monochrome color theme and persists changes across database reopen', () async {
     final Directory directory = await Directory.systemTemp.createTemp(
       'color_theme_persistence_test_',
     );
@@ -90,10 +90,10 @@ void main() {
         '${directory.path}${Platform.pathSeparator}grocery_mate.sqlite';
 
     // Verify fallback and round-trip parsing for all palettes.
-    expect(AppColorThemeX.fromStorageValue(null), AppColorTheme.sageGreen);
+    expect(AppColorThemeX.fromStorageValue(null), AppColorTheme.monochrome);
     expect(
       AppColorThemeX.fromStorageValue('unknown_palette'),
-      AppColorTheme.sageGreen,
+      AppColorTheme.monochrome,
     );
     for (final AppColorTheme palette in AppColorTheme.values) {
       expect(AppColorThemeX.fromStorageValue(palette.storageValue), palette);
@@ -105,8 +105,8 @@ void main() {
       repository: firstRepo,
     );
 
-    expect(firstController.colorTheme, AppColorTheme.sageGreen);
-    expect(await firstRepo.getColorTheme(), AppColorTheme.sageGreen);
+    expect(firstController.colorTheme, AppColorTheme.monochrome);
+    expect(await firstRepo.getColorTheme(), AppColorTheme.monochrome);
 
     await firstController.updateColorTheme(AppColorTheme.slateBlue);
     expect(firstController.colorTheme, AppColorTheme.slateBlue);
@@ -137,70 +137,9 @@ void main() {
     expect(secondController.colorTheme, AppColorTheme.warmSand);
     expect(await secondRepo.getColorTheme(), AppColorTheme.warmSand);
 
-    await secondController.updateColorTheme(AppColorTheme.eucalyptusTeal);
-    expect(secondController.colorTheme, AppColorTheme.eucalyptusTeal);
-    expect(await secondRepo.getColorTheme(), AppColorTheme.eucalyptusTeal);
-  });
-
-  test('defaults to sageGreen color theme and persists changes across database reopen', () async {
-    final Directory directory = await Directory.systemTemp.createTemp(
-      'color_theme_persistence_test_',
-    );
-    addTearDown(() {
-      if (directory.existsSync()) {
-        directory.deleteSync(recursive: true);
-      }
-    });
-    final String path =
-        '${directory.path}${Platform.pathSeparator}grocery_mate.sqlite';
-
-    // Verify fallback and round-trip parsing for all palettes.
-    expect(AppColorThemeX.fromStorageValue(null), AppColorTheme.sageGreen);
-    expect(
-      AppColorThemeX.fromStorageValue('unknown_palette'),
-      AppColorTheme.sageGreen,
-    );
-    for (final AppColorTheme palette in AppColorTheme.values) {
-      expect(AppColorThemeX.fromStorageValue(palette.storageValue), palette);
-    }
-
-    final AppDatabase firstDb = AppDatabase(NativeDatabase(File(path)));
-    final DriftSettingsRepository firstRepo = DriftSettingsRepository(firstDb);
-    final SettingsController firstController = SettingsController(
-      repository: firstRepo,
-    );
-
-    expect(firstController.colorTheme, AppColorTheme.sageGreen);
-    expect(await firstRepo.getColorTheme(), AppColorTheme.sageGreen);
-
-    await firstController.updateColorTheme(AppColorTheme.slateBlue);
-    expect(firstController.colorTheme, AppColorTheme.slateBlue);
-    expect(await firstRepo.getColorTheme(), AppColorTheme.slateBlue);
-    // Ensure theme mode setting remains untouched.
-    expect(await firstRepo.getThemePreference(), AppThemePreference.system);
-
-    firstController.dispose();
-    await firstDb.close();
-
-    // Reopen database and confirm persisted color theme restores automatically.
-    final AppDatabase secondDb = AppDatabase(NativeDatabase(File(path)));
-    addTearDown(() => secondDb.close());
-    final DriftSettingsRepository secondRepo = DriftSettingsRepository(
-      secondDb,
-    );
-    final SettingsController secondController = SettingsController(
-      repository: secondRepo,
-    );
-    addTearDown(secondController.dispose);
-
-    await _waitFor(
-      () => secondController.colorTheme == AppColorTheme.slateBlue,
-    );
-    expect(await secondRepo.getColorTheme(), AppColorTheme.slateBlue);
-
-    await secondController.updateColorTheme(AppColorTheme.warmSand);
-    expect(secondController.colorTheme, AppColorTheme.warmSand);
-    expect(await secondRepo.getColorTheme(), AppColorTheme.warmSand);
+    await secondController.updateColorTheme(AppColorTheme.sageGreen);
+    expect(secondController.colorTheme, AppColorTheme.sageGreen);
+    expect(await secondRepo.getColorTheme(), AppColorTheme.sageGreen);
 
     await secondController.updateColorTheme(AppColorTheme.eucalyptusTeal);
     expect(secondController.colorTheme, AppColorTheme.eucalyptusTeal);
