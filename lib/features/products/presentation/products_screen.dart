@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app/router/app_destination.dart';
 import '../../../app/router/app_routes.dart';
+import '../../../app/widgets/app_floating_nav_bar.dart';
 import '../../../app/widgets/app_navigation_drawer.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../data/product_repository.dart';
@@ -61,6 +62,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   void _handleDestinationSelected(AppDestination destination) {
     AppRoutes.navigateFromDrawer(
+      context,
+      destination: destination,
+      currentDestination: AppDestination.productCatalog,
+    );
+  }
+
+  void _handleDirectDestinationSelected(AppDestination destination) {
+    AppRoutes.navigateToDestination(
       context,
       destination: destination,
       currentDestination: AppDestination.productCatalog,
@@ -153,34 +162,65 @@ class _ProductsScreenState extends State<ProductsScreen> {
               };
 
         return Scaffold(
+          extendBody: true,
           appBar: AppBar(
+            leadingWidth: 64,
             leading: Builder(
-              builder: (BuildContext context) => IconButton(
-                icon: const Icon(Icons.menu),
-                tooltip: 'Open navigation menu',
-                onPressed: () => Scaffold.of(context).openDrawer(),
+              builder: (BuildContext context) => Center(
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerLow,
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.menu, size: 20),
+                    tooltip: 'Open navigation menu',
+                    onPressed: () => Scaffold.of(context).openDrawer(),
+                  ),
+                ),
               ),
             ),
             title: Text(
               _showArchived ? 'Archived Products' : 'Product Catalog',
             ),
             actions: <Widget>[
-              IconButton(
-                icon: Icon(
-                  _showArchived
-                      ? Icons.unarchive_outlined
-                      : Icons.archive_outlined,
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerLow,
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    icon: Icon(
+                      _showArchived
+                          ? Icons.unarchive_outlined
+                          : Icons.archive_outlined,
+                      size: 20,
+                    ),
+                    tooltip: _showArchived
+                        ? 'Show active products'
+                        : 'Show archived products',
+                    onPressed: () =>
+                        setState(() => _showArchived = !_showArchived),
+                  ),
                 ),
-                tooltip: _showArchived
-                    ? 'Show active products'
-                    : 'Show archived products',
-                onPressed: () => setState(() => _showArchived = !_showArchived),
               ),
             ],
           ),
           drawer: AppNavigationDrawer(
             selectedDestination: AppDestination.productCatalog,
             onDestinationSelected: _handleDestinationSelected,
+          ),
+          bottomNavigationBar: AppFloatingNavBar(
+            selectedDestination: AppDestination.productCatalog,
+            onDestinationSelected: _handleDirectDestinationSelected,
           ),
           floatingActionButton: FloatingActionButton(
             key: const Key('add-product-button'),
@@ -189,29 +229,48 @@ class _ProductsScreenState extends State<ProductsScreen> {
             child: const Icon(Icons.add),
           ),
           body: SafeArea(
+            top: false,
             child: CustomScrollView(
               slivers: <Widget>[
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                     child: TextField(
                       key: const Key('product-search-field'),
                       controller: _searchController,
                       decoration: InputDecoration(
                         labelText: 'Search products',
                         hintText: 'Name or brand',
-                        prefixIcon: const Icon(Icons.search),
+                        prefixIcon: const Icon(Icons.search_rounded),
                         suffixIcon: _search.isEmpty
                             ? null
                             : IconButton(
                                 tooltip: 'Clear search',
-                                icon: const Icon(Icons.close),
+                                icon: const Icon(Icons.close, size: 18),
                                 onPressed: () {
                                   _searchController.clear();
                                   setState(() => _search = '');
                                 },
                               ),
-                        border: const OutlineInputBorder(),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.primary,
+                            width: 1.5,
+                          ),
+                        ),
                         filled: true,
                         fillColor: theme.colorScheme.surfaceContainerLowest,
                       ),
@@ -314,19 +373,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     itemCount: visibleProducts.length,
                     itemBuilder: (BuildContext context, int index) {
                       final Product product = visibleProducts[index];
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: ProductCard(
-                          key: ValueKey<String>('product-${product.id}'),
-                          product: product,
-                          onEdit: () => _openForm(product: product),
-                          onArchiveChanged: (bool archived) =>
-                              _changeArchive(product, archived: archived),
-                        ),
+                      return ProductCard(
+                        key: ValueKey<String>('product-${product.id}'),
+                        product: product,
+                        onEdit: () => _openForm(product: product),
+                        onArchiveChanged: (bool archived) =>
+                            _changeArchive(product, archived: archived),
                       );
                     },
                   ),
-                const SliverToBoxAdapter(child: SizedBox(height: 88)),
+                const SliverToBoxAdapter(child: SizedBox(height: 112)),
               ],
             ),
           ),

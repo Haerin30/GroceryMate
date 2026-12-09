@@ -61,7 +61,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final AppColorTheme selectedColorTheme = _controller.colorTheme;
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Settings')),
+          appBar: AppBar(
+            leadingWidth: 64,
+            leading: Builder(
+              builder: (BuildContext context) => Center(
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerLow,
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.menu, size: 20),
+                    tooltip: 'Open navigation menu',
+                    onPressed: () => Scaffold.of(context).openDrawer(),
+                  ),
+                ),
+              ),
+            ),
+            title: const Text('Settings'),
+          ),
           drawer: AppNavigationDrawer(
             selectedDestination: AppDestination.settings,
             onDestinationSelected: _handleDestinationSelected,
@@ -125,6 +146,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             ),
                             const SizedBox(height: 12),
+                            _ColorThemeSwatchCard(
+                              colorTheme: AppColorTheme.monochrome,
+                              selected:
+                                  selectedColorTheme ==
+                                  AppColorTheme.monochrome,
+                              onTap: () =>
+                                  _selectColorTheme(AppColorTheme.monochrome),
+                            ),
+                            const SizedBox(height: 10),
                             Row(
                               children: <Widget>[
                                 Expanded(

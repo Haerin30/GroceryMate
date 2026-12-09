@@ -11,7 +11,7 @@ class SettingsController extends ChangeNotifier {
   SettingsController({
     SettingsRepository? repository,
     AppThemePreference initialThemePreference = AppThemePreference.system,
-    AppColorTheme initialColorTheme = AppColorTheme.sageGreen,
+    AppColorTheme initialColorTheme = AppColorTheme.monochrome,
   }) : _repository = repository,
        _themePreference = initialThemePreference,
        _colorTheme = initialColorTheme {

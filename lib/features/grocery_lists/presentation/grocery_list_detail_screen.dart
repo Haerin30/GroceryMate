@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/router/app_routes.dart';
+import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_theme.dart';
 import '../../../core/utils/php_currency_formatter.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../products/data/product_repository.dart';
@@ -414,140 +416,260 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
         ? 'Check items as you shop. Uncheck them if you change your mind.'
         : 'Archived list. Duplicate it to reuse its items.';
 
-    return Card(
+    final bool isDark = theme.brightness == Brightness.dark;
+    final (Color badgeBg, Color badgeFg) = switch (list.status) {
+      GroceryListStatus.active => (
+        isDark ? const Color(0xFF1A3A28) : const Color(0xFFE7F6EC),
+        isDark ? const Color(0xFF86EFAC) : const Color(0xFF15803D),
+      ),
+      GroceryListStatus.completed => (
+        isDark ? const Color(0xFF1E3252) : const Color(0xFFE3EFFD),
+        isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8),
+      ),
+      GroceryListStatus.archived => (
+        isDark ? const Color(0xFF472026) : const Color(0xFFFDE8E8),
+        isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C),
+      ),
+    };
+
+    final double checkedRatio = totalCount == 0
+        ? (isCompleted ? 1.0 : 0.0)
+        : (checkedCount / totalCount).clamp(0.0, 1.0);
+    final bool step1Done = totalCount > 0 || isCompleted;
+    final bool step2Done = checkedCount > 0 || isCompleted;
+    final bool step3Done = isCompleted;
+
+    return Padding(
       key: const Key('grocery-list-progress-section'),
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 2,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: <Widget>[
-                          Text(
-                            '${list.itemCount} '
-                            '${list.itemCount == 1 ? 'item' : 'items'}',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            '$checkedCount / $totalCount checked',
-                            key: const Key('grocery-list-checked-progress'),
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: colors.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${list.status.label}'
-                        '${list.category == null ? '' : ' · ${list.category!.name}'}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerLow,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: colors.outlineVariant.withValues(alpha: 0.7),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                child: Icon(
+                  isActive
+                      ? Icons.shopping_bag_outlined
+                      : isCompleted
+                      ? Icons.check_circle_outline
+                      : Icons.archive_outlined,
+                  size: 18,
+                  color: colors.onSurface,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        Text(
+                          '${list.itemCount} '
+                          '${list.itemCount == 1 ? 'item' : 'items'}',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        Text(
+                          '$checkedCount / $totalCount checked',
+                          key: const Key('grocery-list-checked-progress'),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colors.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                     Text(
-                      'Estimated Spending',
+                      '${list.status.label}'
+                      '${list.category == null ? '' : ' · ${list.category!.name}'}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
                     ),
-                    Text(
-                      PhpCurrencyFormatter.formatCentavos(estimatedCentavos),
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: isOverBudget ? colors.error : colors.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
                   ],
                 ),
-              ],
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  list.status.label,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: badgeFg,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _ShoppingStepper(
+            step1Done: step1Done,
+            step2Done: step2Done,
+            step3Done: step3Done,
+            progress: isCompleted ? 1.0 : (0.15 + checkedRatio * 0.7),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              key: Key(
+                isActive
+                    ? 'finish-grocery-list-button'
+                    : 'duplicate-list-button-detail',
+              ),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(44),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: isActive
+                  ? (_controller.isCompleting ? null : () => _finishList(list))
+                  : (_controller.isDuplicating
+                        ? null
+                        : () => _duplicateList(list)),
+              icon: Icon(
+                isActive ? Icons.checklist_rounded : Icons.copy_all,
+                size: 18,
+              ),
+              label: Text(
+                isActive
+                    ? 'Finish Grocery List'
+                    : 'Create New List from This List',
+              ),
             ),
-            if (budgetCentavos != null) ...<Widget>[
-              const SizedBox(height: 10),
-              Column(
-                key: const Key('grocery-list-budget-progress'),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: colors.outlineVariant.withValues(alpha: 0.7),
+              ),
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: colors.outlineVariant.withValues(alpha: 0.55),
+                ),
+              ),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Row(
                     children: <Widget>[
                       Expanded(
                         child: Text(
-                          'Budget: '
-                          '${PhpCurrencyFormatter.formatCentavos(budgetCentavos)}',
-                          style: theme.textTheme.labelSmall?.copyWith(
+                          'Estimated Spending',
+                          style: theme.textTheme.bodySmall?.copyWith(
                             color: colors.onSurfaceVariant,
                           ),
                         ),
                       ),
-                      Text(
-                        isOverBudget
-                            ? 'Over by '
-                                  '${PhpCurrencyFormatter.formatCentavos(budgetDeltaCentavos)}'
-                            : 'Remaining: '
-                                  '${PhpCurrencyFormatter.formatCentavos(budgetDeltaCentavos)}',
-                        key: const Key('grocery-list-budget-status'),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: isOverBudget
-                              ? colors.error
-                              : colors.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            PhpCurrencyFormatter.formatCentavos(
+                              estimatedCentavos,
+                            ),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: isOverBudget
+                                  ? colors.error
+                                  : colors.onSurface,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      key: const Key('grocery-list-budget-progress-bar'),
-                      minHeight: 6,
-                      value: budgetProgress,
-                      color: isOverBudget ? colors.error : colors.primary,
-                      backgroundColor: colors.surfaceContainerHighest,
+                  if (budgetCentavos != null) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Column(
+                      key: const Key('grocery-list-budget-progress'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Text(
+                                'Budget: '
+                                '${PhpCurrencyFormatter.formatCentavos(budgetCentavos)}',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              isOverBudget
+                                  ? 'Over by '
+                                        '${PhpCurrencyFormatter.formatCentavos(budgetDeltaCentavos)}'
+                                  : 'Remaining: '
+                                        '${PhpCurrencyFormatter.formatCentavos(budgetDeltaCentavos)}',
+                              key: const Key('grocery-list-budget-status'),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: isOverBudget
+                                    ? colors.error
+                                    : colors.onSurface,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: LinearProgressIndicator(
+                            key: const Key('grocery-list-budget-progress-bar'),
+                            minHeight: 5,
+                            value: budgetProgress,
+                            color: isOverBudget ? colors.error : colors.primary,
+                            backgroundColor: colors.surfaceContainerHighest,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
-            ],
-            const Divider(height: 20),
-            Row(
-              children: <Widget>[
-                Icon(
-                  isActive
-                      ? Icons.shopping_cart_outlined
-                      : Icons.check_circle_outline,
-                  size: 18,
-                  color: isActive ? colors.onSurfaceVariant : colors.primary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  ],
+                  const Divider(height: 14),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: <Widget>[
                       Text(
                         isActive ? 'Ready to shop' : 'Shopping complete',
-                        style: theme.textTheme.titleSmall?.copyWith(
+                        style: theme.textTheme.labelSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -559,35 +681,11 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
                       ),
                     ],
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
-                key: Key(
-                  isActive
-                      ? 'finish-grocery-list-button'
-                      : 'duplicate-list-button-detail',
-                ),
-                onPressed: isActive
-                    ? (_controller.isCompleting
-                          ? null
-                          : () => _finishList(list))
-                    : (_controller.isDuplicating
-                          ? null
-                          : () => _duplicateList(list)),
-                icon: Icon(isActive ? Icons.checklist : Icons.copy_all),
-                label: Text(
-                  isActive
-                      ? 'Finish Grocery List'
-                      : 'Create New List from This List',
-                ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -731,6 +829,7 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
         final Set<String> archivedProductIds = _controller.archivedProductIds;
         return Scaffold(
           appBar: AppBar(
+            centerTitle: true,
             leading: const BackButton(),
             title: Text(
               _isEditMode
@@ -739,18 +838,45 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
             ),
             actions: <Widget>[
               if (!_isEditMode && !readOnly)
-                IconButton(
-                  key: const Key('grocery-scan-button'),
-                  icon: const Icon(Icons.barcode_reader),
-                  tooltip: 'Scan barcode',
-                  onPressed: _openScanner,
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerLow,
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      key: const Key('grocery-scan-button'),
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(Icons.barcode_reader, size: 20),
+                      tooltip: 'Scan barcode',
+                      onPressed: _openScanner,
+                    ),
+                  ),
                 ),
               if (!readOnly)
-                IconButton(
-                  key: const Key('grocery-edit-items-button'),
-                  icon: Icon(_isEditMode ? Icons.close : Icons.edit_outlined),
-                  tooltip: _isEditMode ? 'Done editing' : 'Edit items',
-                  onPressed: _toggleEditMode,
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerLow,
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      key: const Key('grocery-edit-items-button'),
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        _isEditMode ? Icons.close : Icons.edit_outlined,
+                        size: 20,
+                      ),
+                      tooltip: _isEditMode ? 'Done editing' : 'Edit items',
+                      onPressed: _toggleEditMode,
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -810,8 +936,9 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                     child: Card(
                       key: const Key('grocery-add-item-card'),
-                      color: theme.colorScheme.primaryContainer,
-                      elevation: 2,
+                      color: AppTheme.heroSurface(theme),
+                      elevation: 3,
+                      shape: const StadiumBorder(),
                       clipBehavior: Clip.antiAlias,
                       margin: EdgeInsets.zero,
                       child: InkWell(
@@ -819,16 +946,16 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
                         onTap: _openAddItemSheet,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
+                            horizontal: 14,
+                            vertical: 12,
                           ),
                           child: Row(
                             children: <Widget>[
-                              CircleAvatar(
+                              const CircleAvatar(
                                 radius: 18,
-                                backgroundColor: theme.colorScheme.primary,
-                                foregroundColor: theme.colorScheme.onPrimary,
-                                child: const Icon(Icons.add, size: 20),
+                                backgroundColor: Colors.white,
+                                foregroundColor: AppColors.ink,
+                                child: Icon(Icons.add, size: 20),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -838,11 +965,9 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
                                   children: <Widget>[
                                     Text(
                                       'Add Item',
-                                      style: theme.textTheme.titleMedium
+                                      style: theme.textTheme.titleSmall
                                           ?.copyWith(
-                                            color: theme
-                                                .colorScheme
-                                                .onPrimaryContainer,
+                                            color: Colors.white,
                                             fontWeight: FontWeight.w700,
                                           ),
                                     ),
@@ -850,18 +975,20 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
                                       'Custom item, catalog, or barcode scan',
                                       style: theme.textTheme.bodySmall
                                           ?.copyWith(
-                                            color: theme
-                                                .colorScheme
-                                                .onPrimaryContainer
-                                                .withValues(alpha: 0.85),
+                                            color: Colors.white.withValues(
+                                              alpha: 0.72,
+                                            ),
                                           ),
                                     ),
                                   ],
                                 ),
                               ),
-                              Icon(
-                                Icons.keyboard_arrow_up,
-                                color: theme.colorScheme.onPrimaryContainer,
+                              const Padding(
+                                padding: EdgeInsets.only(right: 4),
+                                child: Icon(
+                                  Icons.keyboard_arrow_up_rounded,
+                                  color: Colors.white,
+                                ),
                               ),
                             ],
                           ),
@@ -873,6 +1000,117 @@ class _GroceryListDetailScreenState extends State<GroceryListDetailScreen> {
               : null,
         );
       },
+    );
+  }
+}
+
+class _ShoppingStepper extends StatelessWidget {
+  const _ShoppingStepper({
+    required this.step1Done,
+    required this.step2Done,
+    required this.step3Done,
+    required this.progress,
+  });
+
+  final bool step1Done;
+  final bool step2Done;
+  final bool step3Done;
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme colors = theme.colorScheme;
+    final Color activeColor = colors.primary;
+    final Color inactiveColor = colors.surfaceContainerHighest;
+
+    return Column(
+      children: <Widget>[
+        SizedBox(
+          height: 26,
+          child: Stack(
+            alignment: Alignment.center,
+            children: <Widget>[
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.center,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: progress.clamp(0.0, 1.0),
+                        minHeight: 3,
+                        color: activeColor,
+                        backgroundColor: inactiveColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  _StepperNode(done: step1Done),
+                  _StepperNode(done: step2Done),
+                  _StepperNode(done: step3Done),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: <Widget>[
+            Text(
+              'Planned',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: step1Done ? colors.onSurface : colors.onSurfaceVariant,
+                fontWeight: step1Done ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+            Text(
+              'In Cart',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: step2Done ? colors.onSurface : colors.onSurfaceVariant,
+                fontWeight: step2Done ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+            Text(
+              'Finished',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: step3Done ? colors.onSurface : colors.onSurfaceVariant,
+                fontWeight: step3Done ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _StepperNode extends StatelessWidget {
+  const _StepperNode({required this.done});
+
+  final bool done;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        color: done ? colors.primary : colors.surfaceContainerHighest,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: done ? colors.surface : colors.outlineVariant,
+          width: 2,
+        ),
+      ),
+      child: done ? Icon(Icons.check, size: 12, color: colors.onPrimary) : null,
     );
   }
 }

@@ -22,18 +22,21 @@ void main() {
 
       MaterialApp app = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(app.themeMode, ThemeMode.system);
-      expect(app.theme?.colorScheme.primary, AppColorTheme.sageGreen.lightSeed);
+      expect(
+        app.theme?.colorScheme.primary,
+        AppColorTheme.monochrome.lightSeed,
+      );
       expect(
         app.theme?.scaffoldBackgroundColor,
-        AppColorTheme.sageGreen.lightSurface,
+        AppColorTheme.monochrome.lightSurface,
       );
       expect(
         app.darkTheme?.colorScheme.primary,
-        AppColorTheme.sageGreen.darkPrimary,
+        AppColorTheme.monochrome.darkPrimary,
       );
       expect(
         app.darkTheme?.scaffoldBackgroundColor,
-        AppColorTheme.sageGreen.darkSurface,
+        AppColorTheme.monochrome.darkSurface,
       );
 
       // Navigate to Settings via the drawer.
@@ -101,7 +104,7 @@ void main() {
   );
 
   testWidgets(
-    'displays all 4 eye-friendly color themes and updates Light and Dark ColorSchemes live',
+    'displays all 5 color themes with Monochrome default and updates Light and Dark ColorSchemes live',
     (WidgetTester tester) async {
       final SettingsController settingsController = SettingsController();
       addTearDown(settingsController.dispose);
@@ -130,18 +133,19 @@ void main() {
         );
       }
 
-      // Sage Green is selected by default.
+      // Monochrome is selected by default.
       expect(
-        find.byKey(const Key('settings-color-theme-check-sage_green')),
+        find.byKey(const Key('settings-color-theme-check-monochrome')),
         findsOneWidget,
       );
 
-      // Switch through each eye-friendly palette and assert live theme updates.
+      // Switch through each palette and assert live theme updates.
       for (final AppColorTheme palette in <AppColorTheme>[
+        AppColorTheme.sageGreen,
         AppColorTheme.slateBlue,
         AppColorTheme.eucalyptusTeal,
         AppColorTheme.warmSand,
-        AppColorTheme.sageGreen,
+        AppColorTheme.monochrome,
       ]) {
         final Finder tileFinder = find.byKey(
           Key('settings-color-theme-${palette.storageValue}'),

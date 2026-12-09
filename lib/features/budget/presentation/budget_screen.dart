@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../app/router/app_destination.dart';
 import '../../../app/router/app_routes.dart';
+import '../../../app/theme/app_theme.dart';
+import '../../../app/widgets/app_floating_nav_bar.dart';
 import '../../../app/widgets/app_navigation_drawer.dart';
 import '../../../core/utils/php_currency_formatter.dart';
 import '../../../shared/widgets/empty_state_view.dart';
@@ -38,6 +40,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
   void _handleDestinationSelected(AppDestination destination) {
     AppRoutes.navigateFromDrawer(
+      context,
+      destination: destination,
+      currentDestination: AppDestination.budget,
+    );
+  }
+
+  void _handleDirectDestinationSelected(AppDestination destination) {
+    AppRoutes.navigateToDestination(
       context,
       destination: destination,
       currentDestination: AppDestination.budget,
@@ -98,10 +108,36 @@ class _BudgetScreenState extends State<BudgetScreen> {
         final BudgetOverview overview = _controller.overview;
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Budget')),
+          extendBody: true,
+          appBar: AppBar(
+            leadingWidth: 64,
+            leading: Builder(
+              builder: (BuildContext context) => Center(
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerLow,
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.menu, size: 20),
+                    tooltip: 'Open navigation menu',
+                    onPressed: () => Scaffold.of(context).openDrawer(),
+                  ),
+                ),
+              ),
+            ),
+            title: const Text('Budget'),
+          ),
           drawer: AppNavigationDrawer(
             selectedDestination: AppDestination.budget,
             onDestinationSelected: _handleDestinationSelected,
+          ),
+          bottomNavigationBar: AppFloatingNavBar(
+            selectedDestination: AppDestination.budget,
+            onDestinationSelected: _handleDirectDestinationSelected,
           ),
           body: SafeArea(
             top: false,
@@ -114,17 +150,17 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         'Estimated Spending here.',
                   )
                 : ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 108),
                     children: <Widget>[
                       _ActiveBudgetOverviewCard(overview: overview),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 16),
                       Text(
                         'Active Lists Budget',
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
                         'Track Estimated Spending and adjust budgets for active '
                         'lists.',
@@ -132,7 +168,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           color: colors.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
                       if (overview.activeLists.isEmpty)
                         Card(
                           child: Padding(
@@ -211,14 +247,11 @@ class _ActiveBudgetOverviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme colors = theme.colorScheme;
     final bool isOver = overview.isActiveOverBudget;
     final Color cardColor = isOver
-        ? colors.errorContainer
-        : colors.primaryContainer;
-    final Color onCardColor = isOver
-        ? colors.onErrorContainer
-        : colors.onPrimaryContainer;
+        ? const Color(0xFF991B1B)
+        : AppTheme.heroSurface(theme);
+    const Color onCardColor = Colors.white;
 
     final double progress =
         overview.hasActiveBudget && overview.totalActiveBudgetCentavos > 0
@@ -240,10 +273,22 @@ class _ActiveBudgetOverviewCard extends StatelessWidget {
           '${BudgetOverview.formatCentavos(overview.activeRemainingCentavos)}';
     }
 
-    return Card(
-      color: cardColor,
+    return Container(
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: theme.brightness == Brightness.light ? 0.14 : 0.35,
+            ),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -252,7 +297,7 @@ class _ActiveBudgetOverviewCard extends StatelessWidget {
                 Icon(
                   Icons.account_balance_wallet_outlined,
                   color: onCardColor,
-                  size: 20,
+                  size: 18,
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -264,7 +309,7 @@ class _ActiveBudgetOverviewCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             Row(
               children: <Widget>[
                 Expanded(

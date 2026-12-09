@@ -177,16 +177,18 @@ class _SpeedDialActionItem extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Material(
-                  color: colors.surfaceContainerHigh,
+                  color: colors.surfaceContainerLowest,
                   elevation: 3,
-                  borderRadius: BorderRadius.circular(12),
+                  shape: StadiumBorder(
+                    side: BorderSide(color: colors.outlineVariant),
+                  ),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
+                    customBorder: const StadiumBorder(),
                     onTap: onTap,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
+                        horizontal: 16,
+                        vertical: 10,
                       ),
                       child: Text(
                         action.label,
@@ -203,8 +205,9 @@ class _SpeedDialActionItem extends StatelessWidget {
                   key: action.key,
                   heroTag: action.heroTag,
                   tooltip: action.label,
-                  backgroundColor: colors.secondaryContainer,
-                  foregroundColor: colors.onSecondaryContainer,
+                  backgroundColor: colors.primary,
+                  foregroundColor: colors.onPrimary,
+                  shape: const CircleBorder(),
                   onPressed: onTap,
                   child: Icon(action.icon),
                 ),

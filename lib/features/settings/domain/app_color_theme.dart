@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 
-/// Selectable, low-glare Material 3 color palettes persisted locally in SQLite.
+/// Selectable Material 3 color palettes persisted locally in SQLite.
 ///
-/// Each palette avoids harsh pure-white light backgrounds and pure-black dark
-/// backgrounds to reduce eye strain and halation.
-enum AppColorTheme { sageGreen, slateBlue, eucalyptusTeal, warmSand }
+/// Defaults to the crisp high-contrast Monochrome palette while preserving
+/// selectable eye-friendly tinted palettes for users who prefer softer hues.
+enum AppColorTheme {
+  monochrome,
+  sageGreen,
+  slateBlue,
+  eucalyptusTeal,
+  warmSand,
+}
 
 extension AppColorThemeX on AppColorTheme {
   String get storageValue => switch (this) {
+    AppColorTheme.monochrome => 'monochrome',
     AppColorTheme.sageGreen => 'sage_green',
     AppColorTheme.slateBlue => 'slate_blue',
     AppColorTheme.eucalyptusTeal => 'eucalyptus_teal',
@@ -15,6 +22,7 @@ extension AppColorThemeX on AppColorTheme {
   };
 
   String get label => switch (this) {
+    AppColorTheme.monochrome => 'Monochrome',
     AppColorTheme.sageGreen => 'Sage Green',
     AppColorTheme.slateBlue => 'Slate Blue',
     AppColorTheme.eucalyptusTeal => 'Eucalyptus Teal',
@@ -22,6 +30,7 @@ extension AppColorThemeX on AppColorTheme {
   };
 
   Color get lightSeed => switch (this) {
+    AppColorTheme.monochrome => const Color(0xFF111315),
     AppColorTheme.sageGreen => const Color(0xFF52796F),
     AppColorTheme.slateBlue => const Color(0xFF4A6FA5),
     AppColorTheme.eucalyptusTeal => const Color(0xFF3D7A74),
@@ -29,6 +38,7 @@ extension AppColorThemeX on AppColorTheme {
   };
 
   Color get lightSurface => switch (this) {
+    AppColorTheme.monochrome => const Color(0xFFFFFFFF),
     AppColorTheme.sageGreen => const Color(0xFFF2F6F4),
     AppColorTheme.slateBlue => const Color(0xFFF1F4F8),
     AppColorTheme.eucalyptusTeal => const Color(0xFFEFF5F4),
@@ -36,6 +46,7 @@ extension AppColorThemeX on AppColorTheme {
   };
 
   Color get darkPrimary => switch (this) {
+    AppColorTheme.monochrome => const Color(0xFFF3F4F6),
     AppColorTheme.sageGreen => const Color(0xFF84A98C),
     AppColorTheme.slateBlue => const Color(0xFF8FAFD9),
     AppColorTheme.eucalyptusTeal => const Color(0xFF7FB8B2),
@@ -43,6 +54,7 @@ extension AppColorThemeX on AppColorTheme {
   };
 
   Color get darkSurface => switch (this) {
+    AppColorTheme.monochrome => const Color(0xFF0F1114),
     AppColorTheme.sageGreen => const Color(0xFF1A1E1C),
     AppColorTheme.slateBlue => const Color(0xFF191C20),
     AppColorTheme.eucalyptusTeal => const Color(0xFF191E1D),
@@ -57,10 +69,12 @@ extension AppColorThemeX on AppColorTheme {
 
   static AppColorTheme fromStorageValue(String? value) {
     return switch (value?.trim().toLowerCase()) {
+      'sage_green' => AppColorTheme.sageGreen,
       'slate_blue' => AppColorTheme.slateBlue,
       'eucalyptus_teal' => AppColorTheme.eucalyptusTeal,
       'warm_sand' => AppColorTheme.warmSand,
-      _ => AppColorTheme.sageGreen,
+      'monochrome' => AppColorTheme.monochrome,
+      _ => AppColorTheme.monochrome,
     };
   }
 }

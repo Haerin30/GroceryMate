@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 
 import '../../../app/router/app_destination.dart';
 import '../../../app/router/app_routes.dart';
+import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_theme.dart';
+import '../../../app/widgets/app_floating_nav_bar.dart';
 import '../../../app/widgets/app_navigation_drawer.dart';
 import '../../../core/utils/php_currency_formatter.dart';
 import '../../../shared/widgets/empty_state_view.dart';
@@ -67,6 +70,7 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
   static const Duration _doubleBackExitWindow = Duration(seconds: 2);
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final TextEditingController _searchController = TextEditingController();
 
   late final GroceryListController _controller =
       widget.controller ??
@@ -81,6 +85,7 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
   GroceryListFilter _filter = GroceryListFilter.all;
   String _categoryId = allCategoriesFilter;
   GroceryListSort _sort = GroceryListSort.recentlyUpdated;
+  String _searchQuery = '';
   bool _categoriesExpanded = true;
   bool _speedDialOpen = false;
   DateTime? _lastBackPressedAt;
@@ -101,12 +106,21 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
     return 'All categories';
   }
 
-  List<GroceryList> get _visibleLists => queryGroceryLists(
-    _controller.lists,
-    status: _filter,
-    categoryId: _categoryId,
-    sort: _sort,
-  );
+  List<GroceryList> get _visibleLists {
+    final List<GroceryList> queried = queryGroceryLists(
+      _controller.lists,
+      status: _filter,
+      categoryId: _categoryId,
+      sort: _sort,
+    );
+    final String needle = _searchQuery.trim().toLowerCase();
+    if (needle.isEmpty) return queried;
+    return queried.where((GroceryList list) {
+      final String title = list.title.toLowerCase();
+      final String category = (list.category?.name ?? '').toLowerCase();
+      return title.contains(needle) || category.contains(needle);
+    }).toList();
+  }
 
   void _showMessage(String message, {VoidCallback? onUndo}) {
     if (!mounted) return;
@@ -461,18 +475,18 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
         ? KeyedSubtree(
             key: const ValueKey<String>('categories-expanded'),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
               child: Wrap(
                 spacing: 6,
+                runSpacing: 4,
                 children: <Widget>[
                   for (final String id in _categoryIds)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: ChoiceChip(
-                        label: Text(_categoryLabel(id)),
-                        selected: _categoryId == id,
-                        onSelected: (_) => setState(() => _categoryId = id),
-                      ),
+                    ChoiceChip(
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      label: Text(_categoryLabel(id)),
+                      selected: _categoryId == id,
+                      onSelected: (_) => setState(() => _categoryId = id),
                     ),
                 ],
               ),
@@ -497,15 +511,16 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
             onTap: () =>
                 setState(() => _categoriesExpanded = !_categoriesExpanded),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
+              constraints: const BoxConstraints(minHeight: 40),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+                padding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
                 child: Row(
                   children: <Widget>[
                     Text(
                       'Categories',
-                      style: theme.textTheme.labelLarge?.copyWith(
+                      style: theme.textTheme.labelMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -523,7 +538,7 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
                       duration: sectionDuration,
                       curve: Curves.easeInOut,
                       turns: _categoriesExpanded ? 0.5 : 0,
-                      child: const Icon(Icons.expand_more),
+                      child: const Icon(Icons.expand_more, size: 20),
                     ),
                   ],
                 ),
@@ -565,6 +580,256 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
       context,
       destination: destination,
       currentDestination: AppDestination.groceryLists,
+    );
+  }
+
+  void _handleDirectDestinationSelected(AppDestination destination) {
+    if (_speedDialOpen) {
+      setState(() => _speedDialOpen = false);
+    }
+    AppRoutes.navigateToDestination(
+      context,
+      destination: destination,
+      currentDestination: AppDestination.groceryLists,
+    );
+  }
+
+  Widget _heroSummaryCard(ThemeData theme) {
+    final List<GroceryList> activeLists = _activeLists;
+    final int activeEstimatedCentavos = activeLists.fold<int>(
+      0,
+      (int sum, GroceryList list) => sum + list.estimatedTotalCentavos,
+    );
+    final int activeBudgetCentavos = activeLists.fold<int>(0, (
+      int sum,
+      GroceryList list,
+    ) {
+      final double? budget = list.budget;
+      if (budget == null) return sum;
+      return sum + (budget * 100).round();
+    });
+    final bool hasBudget = activeLists.any(
+      (GroceryList list) => list.budget != null,
+    );
+    final Color heroBg = AppTheme.heroSurface(theme);
+
+    return Container(
+      key: const Key('home-hero-summary-card'),
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      decoration: BoxDecoration(
+        color: heroBg,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: theme.brightness == Brightness.light ? 0.12 : 0.32,
+            ),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Active Estimated Spending',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.72),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        PhpCurrencyFormatter.formatCentavos(
+                          activeEstimatedCentavos,
+                        ),
+                        key: const Key('home-hero-estimated-total'),
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${activeLists.length} active '
+                      '${activeLists.length == 1 ? 'list' : 'lists'}'
+                      '${hasBudget ? ' · Budget ${PhpCurrencyFormatter.formatCentavos(activeBudgetCentavos)}' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.68),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              FilledButton(
+                key: const Key('home-hero-new-list-button'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.ink,
+                  minimumSize: const Size(0, 36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                ),
+                onPressed: () => _openForm(),
+                child: const Text('New List'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: FilledButton.icon(
+                  key: const Key('home-hero-scan-button'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: AppColors.ink,
+                    minimumSize: const Size(0, 40),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
+                  onPressed: _openHomeBarcodeScan,
+                  icon: const Icon(Icons.barcode_reader, size: 17),
+                  label: const Text(
+                    'Scan Barcode',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  key: const Key('home-hero-calc-button'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: AppColors.ink,
+                    minimumSize: const Size(0, 40),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
+                  onPressed: _openQuickCalculator,
+                  icon: const Icon(Icons.calculate_outlined, size: 17),
+                  label: const Text(
+                    'Calculator',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _searchPillBar(ThemeData theme) {
+    final ColorScheme colors = theme.colorScheme;
+    final bool hasSearch = _searchQuery.isNotEmpty;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: TextField(
+              key: const Key('grocery-list-search-field'),
+              controller: _searchController,
+              onChanged: (String value) => setState(() => _searchQuery = value),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: 'Search lists',
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  size: 20,
+                  color: colors.onSurfaceVariant,
+                ),
+                prefixIconConstraints: const BoxConstraints(
+                  minWidth: 40,
+                  minHeight: 40,
+                ),
+                suffixIcon: hasSearch
+                    ? IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      )
+                    : null,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: BorderSide(color: colors.outlineVariant),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: BorderSide(color: colors.outlineVariant),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: BorderSide(color: colors.primary, width: 1.5),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: _categoriesExpanded
+                ? 'Hide category filters'
+                : 'Show category filters',
+            child: Material(
+              color: colors.primary,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () =>
+                    setState(() => _categoriesExpanded = !_categoriesExpanded),
+                child: SizedBox(
+                  width: 42,
+                  height: 42,
+                  child: Icon(
+                    Icons.tune_rounded,
+                    color: colors.onPrimary,
+                    size: 18,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -627,20 +892,55 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
           onPopInvokedWithResult: _handleBackPop,
           child: Scaffold(
             key: _scaffoldKey,
+            extendBody: true,
             appBar: AppBar(
+              leadingWidth: 64,
               leading: Builder(
-                builder: (BuildContext context) => IconButton(
-                  icon: const Icon(Icons.menu),
-                  tooltip: 'Open navigation menu',
-                  onPressed: () {
-                    if (_speedDialOpen) {
-                      setState(() => _speedDialOpen = false);
-                    }
-                    Scaffold.of(context).openDrawer();
-                  },
+                builder: (BuildContext context) => Center(
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerLow,
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(Icons.menu, size: 20),
+                      tooltip: 'Open navigation menu',
+                      onPressed: () {
+                        if (_speedDialOpen) {
+                          setState(() => _speedDialOpen = false);
+                        }
+                        Scaffold.of(context).openDrawer();
+                      },
+                    ),
+                  ),
                 ),
               ),
               title: const Text('Grocery Lists'),
+              actions: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerLow,
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      key: const Key('home-statistics-shortcut'),
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(Icons.bar_chart_rounded, size: 20),
+                      tooltip: 'Open Statistics',
+                      onPressed: () => _handleDirectDestinationSelected(
+                        AppDestination.statistics,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
             drawer: AppNavigationDrawer(
               selectedDestination: AppDestination.groceryLists,
@@ -649,16 +949,82 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
             body: Stack(
               children: <Widget>[
                 SafeArea(
+                  top: false,
                   child: CustomScrollView(
                     slivers: <Widget>[
+                      SliverToBoxAdapter(child: _heroSummaryCard(theme)),
+                      SliverToBoxAdapter(child: _searchPillBar(theme)),
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                          child: Text(
-                            'Your lists',
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                          padding: const EdgeInsets.fromLTRB(16, 0, 8, 2),
+                          child: Row(
+                            children: <Widget>[
+                              Text(
+                                'Your lists',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${visibleLists.length} lists',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: PopupMenuButton<GroceryListSort>(
+                                    tooltip: 'Sort lists',
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 8,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: <Widget>[
+                                          Icon(
+                                            Icons.sort_rounded,
+                                            size: 18,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Flexible(
+                                            child: Text(
+                                              _sort.label,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.labelMedium
+                                                  ?.copyWith(
+                                                    color: theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    onSelected: (GroceryListSort value) =>
+                                        setState(() => _sort = value),
+                                    itemBuilder: (BuildContext context) =>
+                                        <PopupMenuEntry<GroceryListSort>>[
+                                          for (final GroceryListSort option
+                                              in GroceryListSort.values)
+                                            PopupMenuItem<GroceryListSort>(
+                                              value: option,
+                                              child: Text(option.label),
+                                            ),
+                                        ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -675,6 +1041,7 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
                                     horizontal: 4,
                                   ),
                                   child: ChoiceChip(
+                                    visualDensity: VisualDensity.compact,
                                     label: Text(filter.label),
                                     selected: _filter == filter,
                                     onSelected: (_) =>
@@ -686,52 +1053,6 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
                         ),
                       ),
                       SliverToBoxAdapter(child: _categorySection(theme)),
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                          child: Row(
-                            children: <Widget>[
-                              Text(
-                                '${visibleLists.length} lists',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              const Spacer(),
-                              Flexible(
-                                child: PopupMenuButton<GroceryListSort>(
-                                  tooltip: 'Sort lists',
-                                  icon: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: <Widget>[
-                                      const Icon(Icons.sort),
-                                      const SizedBox(width: 4),
-                                      Flexible(
-                                        child: Text(
-                                          _sort.label,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: theme.textTheme.labelLarge,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  onSelected: (GroceryListSort value) =>
-                                      setState(() => _sort = value),
-                                  itemBuilder: (BuildContext context) =>
-                                      <PopupMenuEntry<GroceryListSort>>[
-                                        for (final GroceryListSort option
-                                            in GroceryListSort.values)
-                                          PopupMenuItem<GroceryListSort>(
-                                            value: option,
-                                            child: Text(option.label),
-                                          ),
-                                      ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
                       if (visibleLists.isEmpty)
                         SliverFillRemaining(
                           hasScrollBody: false,
@@ -742,7 +1063,7 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
                                 : 'No lists here yet',
                             message: _controller.lists.isEmpty
                                 ? 'Tap + to add your first grocery list.'
-                                : 'Try another filter or category.',
+                                : 'Try another search, filter, or category.',
                           ),
                         )
                       else
@@ -770,7 +1091,9 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
                             );
                           }, childCount: visibleLists.length),
                         ),
-                      const SliverPadding(padding: EdgeInsets.only(bottom: 88)),
+                      const SliverPadding(
+                        padding: EdgeInsets.only(bottom: 112),
+                      ),
                     ],
                   ),
                 ),
@@ -797,6 +1120,10 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
                     ),
                   ),
               ],
+            ),
+            bottomNavigationBar: AppFloatingNavBar(
+              selectedDestination: AppDestination.groceryLists,
+              onDestinationSelected: _handleDirectDestinationSelected,
             ),
             floatingActionButton: SpeedDialFab(
               isOpen: _speedDialOpen,
@@ -834,6 +1161,7 @@ class _GroceryListsScreenState extends State<GroceryListsScreen> {
 
   @override
   void dispose() {
+    _searchController.dispose();
     if (widget.controller == null) {
       _controller.dispose();
     }

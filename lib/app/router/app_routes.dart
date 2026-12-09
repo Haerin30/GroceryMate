@@ -119,9 +119,24 @@ abstract final class AppRoutes {
     required AppDestination currentDestination,
     bool isSubRoute = false,
   }) {
-    final NavigatorState navigator = Navigator.of(context);
-    navigator.pop(); // Close the drawer first.
+    Navigator.of(context).pop(); // Close the drawer first.
+    navigateToDestination(
+      context,
+      destination: destination,
+      currentDestination: currentDestination,
+      isSubRoute: isSubRoute,
+    );
+  }
 
+  /// Navigates to a top-level destination (e.g., from the floating pill bottom
+  /// navigation bar or header shortcut) without stacking duplicate routes.
+  static void navigateToDestination(
+    BuildContext context, {
+    required AppDestination destination,
+    required AppDestination currentDestination,
+    bool isSubRoute = false,
+  }) {
+    final NavigatorState navigator = Navigator.of(context);
     if (!isSubRoute && destination == currentDestination) {
       return;
     }
